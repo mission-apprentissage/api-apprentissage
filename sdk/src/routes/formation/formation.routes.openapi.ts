@@ -95,7 +95,7 @@ export const formationRoutesOpenapi: OpenapiRoutes = {
                           type: ["string", "null"],
                         },
                         intitule_long: {
-                          type: "string",
+                          type: ["string", "null"],
                         },
                         lieu_formation_adresse: {
                           type: "string",

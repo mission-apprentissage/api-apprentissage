@@ -41,7 +41,7 @@ const recruiterSections = {
     rows: {
       apply: {
         description: { en: applyDescEn, fr: applyDescFr },
-        tags: [".recipient_id", ".phone", ".url"],
+        tags: [".recipient_id", ".url"],
       },
     },
   },

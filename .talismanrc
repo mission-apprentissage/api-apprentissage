@@ -28,21 +28,21 @@ fileignoreconfig:
 - filename: sdk/src/docs/models/job/application.model.doc.ts
   checksum: 9eb6c1fff24b532a002385705e293152a0e74a357c8d0071a500383c3c17c50b
 - filename: sdk/src/docs/models/job/offer_read.model.doc.ts
-  checksum: 403a69fa16e15f8a65d52c6aa7ec9b5c0eb4680996e2b4a2d07b52e5d297ce08
+  checksum: d5db28c05982bb310f23a5d6c3fa93762d0d753728118175691215e2711b1945
 - filename: sdk/src/docs/models/job/offer_write.model.doc.ts
-  checksum: 586ea3517bfa6cdad61453e2a2ecdd1a57ea52776f2e6ac63a6b700c3f569215
+  checksum: 336dbe857450f926d3baf4061ebb8969f518a05e5fefcd02a53a02b3752007f0
 - filename: sdk/src/docs/models/job/recruiter.model.doc.ts
-  checksum: 01876f404d0d1ec92cc4ba83c1b869a32fe08621ed249b04d09609d3170f96f4
+  checksum: 1878e076cab24d037c370b45b4fd7e8c03ed6616da23aa48249910c4a49f7006
 - filename: sdk/src/docs/routes/jobOfferUpdate/jobOfferUpdate.route.doc.ts
-  checksum: 4c6e64beba2f719da577a0aae1c9642e6e2e8712dc909dc62c64c081a2c612a8
+  checksum: 67d1a280efd6bea1b04c6361f9e29dd91e4914f1b7a9c6ce5e484e45fe59e3e9
 - filename: sdk/src/docs/routes/jobSearchById/jobSearchById.route.doc.ts
-  checksum: 80c0210a17eec9ef5cf1dd197e8e059167994ab6eeae57060e7b38554ff83dd4
+  checksum: bef479158e382e9727edcc7ae798917e1c1762b5f25763f8b7d393bb1dd3565b
 - filename: sdk/src/docs/routes/searchFormationById/searchFormationById.route.doc.ts
   checksum: c9c21285a42458dbaf264b7894cfd2418b813fb540ead95c718fcc941409a32f
 - filename: sdk/src/docs/routes/listFormationAppointmentLinks/listFormationAppointmentLinks.route.doc.ts
   checksum: 866894cf39230dd15311625bd1e628c61d4d13729a7b16cbad1e6809c46d14d2
 - filename: sdk/src/openapi/__snapshots__/openapiSpec.test.ts.snap
-  checksum: b5819046666b97bcf17e208a3c9233910a5abe2904b6dd303692240df7b6b182
+  checksum: 68dfe9c64cb5614d8cb8618e5ef600b122d214db118a307265d74f060dfd643c
 - filename: sdk/src/utils/contact.ts
   checksum: cffcc8e839df26080f7911d4f298e5f403ef8c20726b0952fb913a5915b11f75
 - filename: server/.env.test
@@ -72,7 +72,7 @@ fileignoreconfig:
 - filename: shared/src/models/fixtures/commune.model.fixture.ts
   checksum: 84d4cc1767cbdd9add0b2fec8c9509a08815deed3ae5d143e162c1b8dba88243
 - filename: shared/src/openapi/__snapshots__/generateOpenapi.test.ts.snap
-  checksum: 4318bb81f810bb3cb72ce3f52a52d86745c83ec780b6e6920987942efafd991f
+  checksum: 2ca4e14d9e9753c433c1e6335300d923b679aafe67d55bd66e148c9de6d55825
 - filename: ui/app/[lang]/explorer/certifications/page.tsx
   checksum: 79162968dc111206592c35c9bdbfc1babae88ad1390a190d6c7b5108ebb82b9d
 - filename: ui/app/[lang]/explorer/depot-offre/page.tsx

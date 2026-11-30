@@ -26,7 +26,7 @@ export const offerReadModelDoc = {
               fr: "Les offres France Travail ne sont pas stockées dans la base de données La bonne alternance mais sont récupérées à la volée. Elles n'ont pas d'identifiant dans la base de données.",
             },
           ],
-          examples: ["6687165396d52b5e01b409545"],
+          examples: ["6687165396d52b5e01b40954"],
         },
         partner_job_id: {
           descriptions: [

@@ -32,11 +32,11 @@ export const jobSearchRouteDoc = {
   parameters: {
     longitude: {
       descriptions: [{ en: longitude, fr: longitudeFr }],
-      examples: [48.8566],
+      examples: [2.3522],
     },
     latitude: {
       descriptions: [{ en: latitude, fr: latitudeFr }],
-      examples: [2.3522],
+      examples: [48.8566],
     },
     radius: {
       descriptions: [{ en: radius, fr: radiusFr }],

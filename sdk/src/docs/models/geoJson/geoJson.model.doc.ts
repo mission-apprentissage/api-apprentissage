@@ -9,8 +9,8 @@ export const geoJsonPointModelDoc = {
     coordinates: {
       descriptions: null,
       prefixItems: [
-        { descriptions: [{ en: "Longitude", fr: "Longitude" }], examples: [48.850699] },
-        { descriptions: [{ en: "Latiude", fr: "Latitude" }], examples: [2.308628] },
+        { descriptions: [{ en: "Longitude", fr: "Longitude" }], examples: [2.308628] },
+        { descriptions: [{ en: "Latitude", fr: "Latitude" }], examples: [48.850699] },
       ],
     },
   },
@@ -29,8 +29,8 @@ export const geoJsonPolygonModelDoc = {
         items: {
           descriptions: null,
           prefixItems: [
-            { descriptions: [{ en: "Longitude", fr: "Longitude" }], examples: [48.850699] },
-            { descriptions: [{ en: "Latiude", fr: "Latitude" }], examples: [2.308628] },
+            { descriptions: [{ en: "Longitude", fr: "Longitude" }], examples: [2.308628] },
+            { descriptions: [{ en: "Latitude", fr: "Latitude" }], examples: [48.850699] },
           ],
         },
       },

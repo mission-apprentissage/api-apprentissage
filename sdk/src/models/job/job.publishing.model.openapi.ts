@@ -15,7 +15,7 @@ const offerPublishingSchema = {
           enum: ["WILL_BE_PUBLISHED", "PUBLISHED", "WILL_NOT_BE_PUBLISHED"],
         },
         error: {
-          type: "object",
+          type: ["object", "null"],
           properties: {
             code: {
               type: "string",

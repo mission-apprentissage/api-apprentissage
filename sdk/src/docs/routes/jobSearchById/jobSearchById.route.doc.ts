@@ -10,7 +10,7 @@ export const jobSearchByIdRouteDoc = {
   parameters: {
     id: {
       descriptions: [{ en: "Unique identifier of the job offer", fr: "Identifiant unique de l’opportunité d’emploi" }],
-      examples: ["6687165396d52b5e01b409545"],
+      examples: ["6687165396d52b5e01b40954"],
     },
   },
   response: {
@@ -35,7 +35,7 @@ export const jobSearchByIdPublishingRouteDoc = {
   parameters: {
     id: {
       descriptions: [{ en: "Unique identifier of the job offer", fr: "Identifiant unique de l’opportunité d’emploi" }],
-      examples: ["6687165396d52b5e01b409545"],
+      examples: ["6687165396d52b5e01b40954"],
     },
   },
   response: {

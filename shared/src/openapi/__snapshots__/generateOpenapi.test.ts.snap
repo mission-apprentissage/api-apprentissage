@@ -2107,7 +2107,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "prefixItems": [
               {
                 "examples": [
-                  48.850699,
+                  2.308628,
                 ],
                 "maximum": 180,
                 "minimum": -180,
@@ -2115,7 +2115,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
               },
               {
                 "examples": [
-                  2.308628,
+                  48.850699,
                 ],
                 "maximum": 90,
                 "minimum": -90,
@@ -2144,7 +2144,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
                 "prefixItems": [
                   {
                     "examples": [
-                      48.850699,
+                      2.308628,
                     ],
                     "maximum": 180,
                     "minimum": -180,
@@ -2152,7 +2152,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
                   },
                   {
                     "examples": [
-                      2.308628,
+                      48.850699,
                     ],
                     "maximum": 90,
                     "minimum": -90,
@@ -2365,7 +2365,10 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
                   "code",
                   "label",
                 ],
-                "type": "object",
+                "type": [
+                  "object",
+                  "null",
+                ],
               },
               "status": {
                 "enum": [
@@ -2396,15 +2399,6 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
         "properties": {
           "apply": {
             "properties": {
-              "phone": {
-                "examples": [
-                  "0199000000",
-                ],
-                "type": [
-                  "string",
-                  "null",
-                ],
-              },
               "recipient_id": {
                 "type": [
                   "string",
@@ -2420,7 +2414,6 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
               },
             },
             "required": [
-              "phone",
               "url",
             ],
             "type": "object",
@@ -2516,7 +2509,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "properties": {
               "id": {
                 "examples": [
-                  "6687165396d52b5e01b409545",
+                  "6687165396d52b5e01b40954",
                 ],
                 "type": [
                   "string",
@@ -3261,15 +3254,6 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
         "properties": {
           "apply": {
             "properties": {
-              "phone": {
-                "examples": [
-                  "0199000000",
-                ],
-                "type": [
-                  "string",
-                  "null",
-                ],
-              },
               "recipient_id": {
                 "type": [
                   "string",
@@ -3285,7 +3269,6 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
               },
             },
             "required": [
-              "phone",
               "url",
             ],
             "type": "object",
@@ -3294,7 +3277,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "properties": {
               "id": {
                 "examples": [
-                  "6687165396d52b5e01b409545",
+                  "6687165396d52b5e01b40954",
                 ],
                 "type": "string",
               },
@@ -3999,7 +3982,10 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
                           "type": "string",
                         },
                         "intitule_long": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null",
+                          ],
                         },
                         "lieu_formation_adresse": {
                           "type": "string",
@@ -4212,7 +4198,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": false,
             "schema": {
               "examples": [
-                2.3522,
+                48.8566,
               ],
               "maximum": 90,
               "minimum": -90,
@@ -4226,7 +4212,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": false,
             "schema": {
               "examples": [
-                48.8566,
+                2.3522,
               ],
               "maximum": 180,
               "minimum": -180,
@@ -4579,7 +4565,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": false,
             "schema": {
               "examples": [
-                2.3522,
+                48.8566,
               ],
               "maximum": 90,
               "minimum": -90,
@@ -4593,7 +4579,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": false,
             "schema": {
               "examples": [
-                48.8566,
+                2.3522,
               ],
               "maximum": 180,
               "minimum": -180,
@@ -4946,7 +4932,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": true,
             "schema": {
               "examples": [
-                "6687165396d52b5e01b409545",
+                "6687165396d52b5e01b40954",
               ],
               "type": "string",
             },
@@ -5009,7 +4995,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": true,
             "schema": {
               "examples": [
-                "6687165396d52b5e01b409545",
+                "6687165396d52b5e01b40954",
               ],
               "type": "string",
             },
@@ -5079,7 +5065,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": true,
             "schema": {
               "examples": [
-                "6687165396d52b5e01b409545",
+                "6687165396d52b5e01b40954",
               ],
               "type": "string",
             },
@@ -5144,7 +5130,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": false,
             "schema": {
               "examples": [
-                48.8566,
+                2.3522,
               ],
               "maximum": 180,
               "minimum": -180,
@@ -5157,7 +5143,7 @@ exports[`generateOpenApiSchema > should generate proper schema 1`] = `
             "required": false,
             "schema": {
               "examples": [
-                2.3522,
+                48.8566,
               ],
               "maximum": 90,
               "minimum": -90,

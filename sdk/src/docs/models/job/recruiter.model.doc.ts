@@ -18,7 +18,7 @@ export const recruiterModelDoc = {
       properties: {
         id: {
           descriptions: [{ fr: "Identifiant unique du recruteur", en: "Unique identifier of the recruiter" }],
-          examples: ["6687165396d52b5e01b409545"],
+          examples: ["6687165396d52b5e01b40954"],
         },
       },
     },
@@ -162,23 +162,10 @@ export const recruiterModelDoc = {
         recipient_id: {
           descriptions: [
             {
-              en: "Identifier to use for applying to the job offer using /v3/jobs/apply route or to display the apply /postuler widget. If null applying is not available for this offer by apply_route nor by /postuler widget.",
-              fr: "Identifiant à utiliser pour postuler à l'offre d'emploi via la route /v3/jobs/apply ou pour afficher le widget postuler. Si null, la candidature n'est pas disponible pour cette offre par la route apply_route ni par le widget /postuler.",
+              en: "Identifier to use for applying to the job offer using the /job/v1/apply route or to display the apply /postuler widget. If null, applying is not available for this offer through the /job/v1/apply route nor through the /postuler widget.",
+              fr: "Identifiant à utiliser pour postuler à l'offre d'emploi via la route /job/v1/apply ou pour afficher le widget postuler. Si null, la candidature n'est pas disponible pour cette offre par la route /job/v1/apply ni par le widget /postuler.",
             },
           ],
-        },
-        phone: {
-          descriptions: [
-            {
-              en: "Recruiter's phone number or School phone number if is_delegated is true",
-              fr: "Numéro de téléphone du recruteur ou du CFA si is_delegated = true",
-            },
-            {
-              en: "Only European phone numbers are allowed. There is also a check on the nature of the number: only mobile and landline phones are allowed.",
-              fr: "Seuls les numéros de téléphone européens sont autorisés. Il y a également une vérification sur la nature du numéro : seuls les téléphones mobiles et fixes sont autorisés.",
-            },
-          ],
-          examples: ["0199000000"],
         },
         url: {
           descriptions: [{ en: "Redirect URL to the application form", fr: "URL de redirection vers le formulaire de candidature" }],

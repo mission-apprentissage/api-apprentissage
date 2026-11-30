@@ -121,7 +121,19 @@ export const offerWriteModelDoc = {
           descriptions: [{ en: "Recruiter's email adress", fr: "Adresse email du recruteur" }],
           examples: ["jean.dupuis@beta.gouv.fr"],
         },
-        phone: offerReadModelDoc.properties.apply.properties.phone,
+        phone: {
+          descriptions: [
+            {
+              en: "Recruiter's phone number or School phone number if is_delegated is true",
+              fr: "Numéro de téléphone du recruteur ou du CFA si is_delegated = true",
+            },
+            {
+              en: "Only European phone numbers are allowed. There is also a check on the nature of the number: only mobile and landline phones are allowed.",
+              fr: "Seuls les numéros de téléphone européens sont autorisés. Il y a également une vérification sur la nature du numéro : seuls les téléphones mobiles et fixes sont autorisés.",
+            },
+          ],
+          examples: ["0199000000"],
+        },
         url: {
           descriptions: [{ en: "Redirect URL", fr: "URL de redirection" }],
           examples: ["https://labonnealternance.apprentissage.beta.gouv.fr/recherche-apprentissage?display=list&page=fiche&type=matcha&itemId=664752a2ebe24062b758c641"],

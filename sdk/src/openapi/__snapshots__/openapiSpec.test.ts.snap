@@ -1762,7 +1762,7 @@ exports[`openapiSpec#models > should generate proper schema GeoJsonPoint 1`] = `
       "prefixItems": [
         {
           "examples": [
-            48.850699,
+            2.308628,
           ],
           "maximum": 180,
           "minimum": -180,
@@ -1770,7 +1770,7 @@ exports[`openapiSpec#models > should generate proper schema GeoJsonPoint 1`] = `
         },
         {
           "examples": [
-            2.308628,
+            48.850699,
           ],
           "maximum": 90,
           "minimum": -90,
@@ -1802,7 +1802,7 @@ exports[`openapiSpec#models > should generate proper schema GeoJsonPolygon 1`] =
           "prefixItems": [
             {
               "examples": [
-                48.850699,
+                2.308628,
               ],
               "maximum": 180,
               "minimum": -180,
@@ -1810,7 +1810,7 @@ exports[`openapiSpec#models > should generate proper schema GeoJsonPolygon 1`] =
             },
             {
               "examples": [
-                2.308628,
+                48.850699,
               ],
               "maximum": 90,
               "minimum": -90,
@@ -2032,7 +2032,10 @@ exports[`openapiSpec#models > should generate proper schema JobOfferPublishing 1
             "code",
             "label",
           ],
-          "type": "object",
+          "type": [
+            "object",
+            "null",
+          ],
         },
         "status": {
           "enum": [
@@ -2066,15 +2069,6 @@ exports[`openapiSpec#models > should generate proper schema JobOfferRead 1`] = `
   "properties": {
     "apply": {
       "properties": {
-        "phone": {
-          "examples": [
-            "0199000000",
-          ],
-          "type": [
-            "string",
-            "null",
-          ],
-        },
         "recipient_id": {
           "type": [
             "string",
@@ -2090,7 +2084,6 @@ exports[`openapiSpec#models > should generate proper schema JobOfferRead 1`] = `
         },
       },
       "required": [
-        "phone",
         "url",
       ],
       "type": "object",
@@ -2186,7 +2179,7 @@ exports[`openapiSpec#models > should generate proper schema JobOfferRead 1`] = `
       "properties": {
         "id": {
           "examples": [
-            "6687165396d52b5e01b409545",
+            "6687165396d52b5e01b40954",
           ],
           "type": [
             "string",
@@ -2937,15 +2930,6 @@ exports[`openapiSpec#models > should generate proper schema JobRecruiter 1`] = `
   "properties": {
     "apply": {
       "properties": {
-        "phone": {
-          "examples": [
-            "0199000000",
-          ],
-          "type": [
-            "string",
-            "null",
-          ],
-        },
         "recipient_id": {
           "type": [
             "string",
@@ -2961,7 +2945,6 @@ exports[`openapiSpec#models > should generate proper schema JobRecruiter 1`] = `
         },
       },
       "required": [
-        "phone",
         "url",
       ],
       "type": "object",
@@ -2970,7 +2953,7 @@ exports[`openapiSpec#models > should generate proper schema JobRecruiter 1`] = `
       "properties": {
         "id": {
           "examples": [
-            "6687165396d52b5e01b409545",
+            "6687165396d52b5e01b40954",
           ],
           "type": "string",
         },
@@ -3713,7 +3696,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": false,
           "schema": {
             "examples": [
-              2.3522,
+              48.8566,
             ],
             "maximum": 90,
             "minimum": -90,
@@ -3727,7 +3710,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": false,
           "schema": {
             "examples": [
-              48.8566,
+              2.3522,
             ],
             "maximum": 180,
             "minimum": -180,
@@ -4092,7 +4075,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": false,
           "schema": {
             "examples": [
-              2.3522,
+              48.8566,
             ],
             "maximum": 90,
             "minimum": -90,
@@ -4106,7 +4089,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": false,
           "schema": {
             "examples": [
-              48.8566,
+              2.3522,
             ],
             "maximum": 180,
             "minimum": -180,
@@ -4324,7 +4307,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": true,
           "schema": {
             "examples": [
-              "6687165396d52b5e01b409545",
+              "6687165396d52b5e01b40954",
             ],
             "type": "string",
           },
@@ -4392,7 +4375,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": true,
           "schema": {
             "examples": [
-              "6687165396d52b5e01b409545",
+              "6687165396d52b5e01b40954",
             ],
             "type": "string",
           },
@@ -4460,7 +4443,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": false,
           "schema": {
             "examples": [
-              48.8566,
+              2.3522,
             ],
             "maximum": 180,
             "minimum": -180,
@@ -4473,7 +4456,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": false,
           "schema": {
             "examples": [
-              2.3522,
+              48.8566,
             ],
             "maximum": 90,
             "minimum": -90,
@@ -5294,7 +5277,10 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
                         "type": "string",
                       },
                       "intitule_long": {
-                        "type": "string",
+                        "type": [
+                          "string",
+                          "null",
+                        ],
                       },
                       "lieu_formation_adresse": {
                         "type": "string",
@@ -5539,7 +5525,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
           "required": true,
           "schema": {
             "examples": [
-              "6687165396d52b5e01b409545",
+              "6687165396d52b5e01b40954",
             ],
             "type": "string",
           },

@@ -88,9 +88,6 @@ const recruiterSchema = {
     apply: {
       type: "object",
       properties: {
-        phone: {
-          type: ["string", "null"],
-        },
         url: {
           type: "string",
           format: "uri",
@@ -99,7 +96,7 @@ const recruiterSchema = {
           type: ["string", "null"],
         },
       },
-      required: ["phone", "url"],
+      required: ["url"],
     },
   },
   required: ["identifier", "workplace", "apply"],

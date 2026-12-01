@@ -4,10 +4,18 @@ location /api {
     include includes/proxy.conf;
 }
 
-location ~* ^/job/v1/apply$ {
+location ~* ^/api/job/v1/apply$ {
     client_max_body_size    5M;
 
     set $upstream http://server:5000;
     include includes/error_page_json.conf;
     include includes/proxy.conf;
+
+    # includes/error_page_json.conf (image infra partagée) ne couvre que 500/502/504
+    error_page 413 @413_json;
+}
+
+location @413_json {
+    default_type application/json;
+    return 413 '{"statusCode":413,"name":"Request Entity Too Large","message":"Request body is too large: the maximum size is 5 MB"}';
 }

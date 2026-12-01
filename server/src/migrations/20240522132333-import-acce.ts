@@ -1,5 +1,2 @@
-import { addJob } from "job-processor"
-
-export const up = async () => {
-  await addJob({ name: "import:acce", queued: true })
-}
+// Job import:acce retiré (lba#5430) : l'enfiler ici le laisserait sans définition au rejeu sur une base vide.
+export const up = async () => {}

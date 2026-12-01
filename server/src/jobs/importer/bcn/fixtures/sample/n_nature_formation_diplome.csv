@@ -1,0 +1,6 @@
+﻿nature_formation_diplome;libelle_court;libelle_100;date_ouverture;date_fermeture;date_intervention;numero_compte;gestion_diffusion;id;created_at;updated_at;n_commentaire;statut_id;date_statut
+1;DIPL NAT;DIPLOME NATIONAL / DIPLOME D'ETAT;;;2004-05-26 00:00:00;BCNSPN;13;1;;;;1;2021-07-06 00:00:00
+2;TITRE PROF;TITRE PROFESSIONNEL HOMOLOGUE OU CERTIFIE;;;2004-06-14 00:00:00;BCNSPN;13;2;;;;1;2021-07-06 00:00:00
+4;CLASSE;CLASSE OU CYCLE;;;1996-05-03 00:00:00;BCNAG;13;5;;;;1;2021-07-06 00:00:00
+S;GR. STAT;GROUPEMENT STATISTIQUE;;;1996-05-03 00:00:00;BCNAG;13;7;;;;1;2021-07-06 00:00:00
+P;CL PREPA;CLASSE PREPA;;;1996-05-03 00:00:00;BCNAG;02;9;;;;1;2021-07-06 00:00:00

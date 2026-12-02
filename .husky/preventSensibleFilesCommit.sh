@@ -9,6 +9,11 @@ exception="$exception|DECA_Extraction MIA-Fake.csv"
 exception="$exception|docker-bake.json|eslintrc.json|app.json|tsconfig.json|.mocharc.json"
 exception="$exception|launch.json|biome.json|tsconfig.prod.json"
 exception="$exception)$|cypress/(.*).json|ui/app/i18n/locales/.*\.json$"
+# Les extraits BCN versionnés sont de la donnée publique (nomenclature des diplômes). Leur
+# innocuité est contrôlée par server/src/jobs/importer/bcn/bcn.fixtures.test.ts, qui échoue si une
+# donnée personnelle y réapparaît. L'exception ne couvre que sample/ : un export brut remis dans
+# fixtures/original/ resterait bloqué.
+exception="$exception|server/src/jobs/importer/bcn/fixtures/sample/.*\.csv$"
 
 # grep exits 1 when nothing matches and 2 on error (e.g. a regex this grep rejects):
 # an error must block the commit, otherwise the empty list lets every file through.
@@ -21,7 +26,9 @@ fail_on_grep_error() {
   fi
 }
 
-staged=$(git diff --cached --name-only) || exit 1
+# `--diff-filter=d` exclut les suppressions : retirer un fichier sensible du dépôt ne doit jamais
+# être bloqué, c'est au contraire le résultat que ce hook cherche à obtenir.
+staged=$(git diff --cached --name-only --diff-filter=d) || exit 1
 candidates=$(printf '%s\n' "$staged" | grep -v -E "$exception")
 fail_on_grep_error $?
 files=$(printf '%s\n' "$candidates" | grep -E "$sensible_files_pattern")

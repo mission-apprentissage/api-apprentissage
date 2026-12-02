@@ -45,21 +45,34 @@ Importe les données de la BCN (Base Centrale des Nomenclatures) maintenue par l
 
 #### Source de données
 
-| Propriété   | Valeur                                                   |
-| ----------- | -------------------------------------------------------- |
-| **Source**  | BCN - Base Centrale des Nomenclatures (DEPP)             |
-| **URL**     | `https://bcn.depp.education.fr/bcn/index.php/export/CSV` |
-| **Méthode** | POST                                                     |
-| **Format**  | CSV (encodage Latin-1, délimiteur `;`)                   |
+| Propriété   | Valeur                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| **Source**  | BCN - Base Centrale des Nomenclatures (DEPP), via le dépôt de fichiers public                       |
+| **URL**     | `https://fichiers.numerique.gouv.fr/api/v1.0/items/61f6e03a-0ce2-4f5a-8116-ec65bd8dc8d1/children/`  |
+| **Méthode** | GET (listing paginé, puis téléchargement de chaque fichier par l'URL qu'il donne)                   |
+| **Format**  | CSV (encodage UTF-8 avec BOM, délimiteur `;`)                                                       |
+
+Le portail BCN Consultation (`https://bcn.depp.education.fr`) est hors service depuis le 03/11/2026 :
+son export CSV, qui fournissait les colonnes jointes via `withForeign=true`, répond en 503. Le dépôt
+de fichiers publie les tables brutes, sans authentification et avec une mise à jour hebdomadaire.
+Les fichiers y sont republiés sous de nouveaux identifiants à chaque mise à jour : ils sont résolus
+par nom via le listing, jamais codés en dur.
 
 **Tables importées :**
 
-| Table                            | Description                                                                              |
-| -------------------------------- | ---------------------------------------------------------------------------------------- |
-| `N_FORMATION_DIPLOME`            | Table principale des diplômes avec les données de continuité (anciens/nouveaux diplômes) |
-| `N_FORMATION_DIPLOME_ENQUETE_51` | Données spécifiques aux enquêtes sur les diplômes                                        |
-| `N_NIVEAU_FORMATION_DIPLOME`     | Niveaux de formation des diplômes                                                        |
-| `V_FORMATION_DIPLOME`            | Vue de base des formations diplômantes                                                   |
+| Table                            | Fichier du dépôt                     | Description                                                                              |
+| -------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `N_FORMATION_DIPLOME`            | `n_formation_diplome.csv`            | Table principale des diplômes avec les données de continuité (anciens/nouveaux diplômes) |
+| `N_FORMATION_DIPLOME_ENQUETE_51` | `n_formation_diplome_enquete_51.csv` | Données spécifiques aux enquêtes sur les diplômes                                        |
+| `N_NIVEAU_FORMATION_DIPLOME`     | `n_niveau_formation_diplome.csv`     | Niveaux de formation des diplômes                                                        |
+| `V_FORMATION_DIPLOME`            | `v_formation_diplome.csv`            | Vue de base des formations diplômantes                                                   |
+
+**Tables de jointure :** les colonnes jointes attendues par les modèles (`N_GROUPE_SPECIALITE_LIBELLE_LONG`,
+`N_NIVEAU_QUALIFICATION_RNCP_LIBELLE_LONG`, `N_DIPLOME_SISE_LIBELLE_INTITULE_1`…) sont reconstituées à
+partir de `n_niveau_formation_diplome.csv`, `n_groupe_specialite.csv`, `n_lettre_specialite.csv`,
+`n_nature_formation_diplome.csv`, `n_cite_domaine_formation.csv`, `n_niveau_qualification_rncp.csv`,
+`n_cite_2013_domaine_detaille.csv`, `n_diplome_sise.csv` et `n_niveau_interministeriel.csv`. Une clé
+sans correspondance donne `null`.
 
 #### Collection de destination
 
@@ -70,15 +83,20 @@ Importe les données de la BCN (Base Centrale des Nomenclatures) maintenue par l
 #### Étapes du job
 
 1. **Initialisation** : Création d'un enregistrement dans `import.meta` avec le statut "pending"
-2. **Import des 4 sources** : Pour chaque table BCN :
-   - Récupération des données CSV via l'API BCN
-   - Parsing et transformation des données (conversion des `.` en `_` dans les noms de colonnes)
+2. **Résolution des fichiers** : Listing paginé du dépôt, qui donne l'URL de téléchargement de chaque fichier
+3. **Chargement des tables de jointure** : Mises en mémoire une seule fois, partagées par les 4 sources
+4. **Import des 4 sources** : Pour chaque table BCN :
+   - Téléchargement du CSV depuis le dépôt
+   - Parsing et transformation des données (en-têtes repassés en majuscules, `.` convertis en `_`, dates
+     `2021-11-08 00:00:00` normalisées en `08/11/2021`, entiers sérialisés en flottants (`1996.0`) ramenés
+     à `1996`)
+   - Reconstitution des colonnes jointes
    - Extraction des tableaux `ANCIEN_DIPLOMES` et `NOUVEAU_DIPLOMES` pour `N_FORMATION_DIPLOME`
    - Validation des enregistrements via des schémas Zod
    - Insertion en base par lots de 100 enregistrements
    - Suppression des anciennes données
-3. **Calcul de l'indicateur de continuité** : Analyse des relations entre anciens et nouveaux diplômes
-4. **Finalisation** : Mise à jour du statut à "done" et déclenchement du job `indicateurs:source_kit_apprentissage:update`
+5. **Calcul de l'indicateur de continuité** : Analyse des relations entre anciens et nouveaux diplômes
+6. **Finalisation** : Mise à jour du statut à "done" et déclenchement du job `indicateurs:source_kit_apprentissage:update`
 
 #### Pré-requis
 

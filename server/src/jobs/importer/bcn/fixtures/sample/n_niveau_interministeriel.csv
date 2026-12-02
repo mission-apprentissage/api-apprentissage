@@ -1,0 +1,7 @@
+﻿niveau_interministeriel;libelle_court;libelle_long;date_ouverture;date_fermeture;date_intervention;numero_compte;gestion_diffusion;id;created_at;updated_at;n_commentaire;statut_id;date_statut
+3;NIVEAU 3;NIVEAU III;;;1998-03-26 00:00:00;BCNSPN;00;1;;;;1;2021-07-06 00:00:00
+4;NIVEAU 4;NIVEAU IV;;;1998-03-26 00:00:00;BCNSPN;00;2;;;;1;2021-07-06 00:00:00
+5;NIVEAU 5;NIVEAU V;;;1998-03-26 00:00:00;BCNSPN;00;3;;;;1;2021-07-06 00:00:00
+2;NIVEAU 2;NIVEAU II;;;1998-03-26 00:00:00;BCNSPN;00;5;;;;1;2021-07-06 00:00:00
+9;INCONNU;INCONNU;;;1998-03-26 00:00:00;BCNSPN;00;8;;;;1;2021-07-06 00:00:00
+1;NIVEAU 1;NIVEAU I;;;1998-03-26 00:00:00;BCNSPN;00;9;;;;1;2021-07-06 00:00:00

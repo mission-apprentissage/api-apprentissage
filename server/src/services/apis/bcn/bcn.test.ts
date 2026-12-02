@@ -111,6 +111,13 @@ describe("bcn", () => {
       await expect(fetchBcnFile(index, "n_formation_diplome.csv")).rejects.toThrowError("api.bcn: unable to resolve file")
     })
 
+    it("should refuse an url pointing outside the depot", async () => {
+      // Les URLs viennent du JSON du listing : axios ignore `baseURL` dès qu'elles sont absolues.
+      const index = new Map([["v_formation_diplome.csv", "https://exfiltration.example.com/v_formation_diplome.csv"]])
+
+      await expect(fetchBcnFile(index, "v_formation_diplome.csv")).rejects.toThrowError("api.bcn: unexpected file origin")
+    })
+
     it("should throw when the download fails", async () => {
       const scope = nock(DEPOT_ORIGIN).get("/media/item/aaa/v_formation_diplome.csv").reply(404)
 

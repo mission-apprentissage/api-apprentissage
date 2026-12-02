@@ -79,6 +79,46 @@ function headerOnly(filename: string, keptKey: string): string {
   return [header, kept, ""].join("\r\n")
 }
 
+/**
+ * Écrase une colonne sur toutes les lignes d'une fixture. Le découpage naïf sur `;` tient parce
+ * qu'aucune fixture ne contient de champ quoté (vérifié par `bcn.fixtures.test.ts`).
+ */
+function withColumn(filename: string, column: string, value: string): string {
+  const content = readFileSync(join(fixturesDir, filename), "utf8")
+  const [header, ...rows] = content.split(/\r?\n/)
+  const position = header.replace(/^﻿/, "").split(";").indexOf(column)
+
+  if (position === -1) {
+    throw new Error(`fixture ${filename} has no column ${column}`)
+  }
+
+  const patched = rows
+    .filter((row) => row.length > 0)
+    .map((row) => {
+      const cells = row.split(";")
+      cells[position] = value
+      return cells.join(";")
+    })
+
+  return [header, ...patched, ""].join("\r\n")
+}
+
+/**
+ * `runBcnImporter` enveloppe toutes ses pannes dans le même message : asserter dessus laisserait le
+ * test passer au vert sur n'importe quelle autre erreur. On vérifie donc la cause.
+ */
+async function expectImportFailure(cause: string) {
+  const error = await runBcnImporter().then(
+    () => null,
+    (err: Error) => err
+  )
+
+  expect(error?.message).toBe("import.bcn: unable to runBcnImporter")
+  expect((error?.cause as Error | undefined)?.message).toBe(cause)
+  expect((await getDbCollection("import.meta").findOne({ type: "bcn" }))?.status).toBe("failed")
+  expect(addJob).toHaveBeenCalledTimes(0)
+}
+
 describe("runBcnImporter", () => {
   useMongo()
 
@@ -158,6 +198,30 @@ describe("runBcnImporter", () => {
 
     expect(data.length).toBe(12)
     expect(libelles.has(null)).toBe(true)
+  })
+
+  it("should throw when a join table has keys but no value", async () => {
+    vi.setSystemTime(new Date("2023-04-08T22:00:00.000Z"))
+    // Symptôme d'une `valueColumn` renommée en amont : la table reste pleine, `map.size` ne détecte
+    // rien, et toutes les colonnes jointes vaudraient `null` sans que l'import échoue.
+    mockDepot({
+      overrides: { "n_cite_domaine_formation.csv": withColumn("n_cite_domaine_formation.csv", "libelle_edition", "") },
+    })
+
+    await expectImportFailure("import.bcn: join table has no value")
+  })
+
+  it("should throw when a join resolves nothing at all", async () => {
+    vi.setSystemTime(new Date("2023-04-08T22:00:00.000Z"))
+    // Symptôme d'une dérive de sérialisation des clés d'un seul côté : la table est bien remplie,
+    // mais plus aucune clé des tables principales n'y tombe.
+    mockDepot({
+      overrides: {
+        "n_cite_domaine_formation.csv": withColumn("n_cite_domaine_formation.csv", "cite_domaine_formation", "999999"),
+      },
+    })
+
+    await expectImportFailure("import.bcn: join resolved nothing")
   })
 
   it("should throw an explicit error when a source file is missing from the depot", async () => {

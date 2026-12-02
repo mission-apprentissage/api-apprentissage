@@ -196,6 +196,46 @@ function createBcnCsvParser(onRecord?: (record: Record<string, string>, context:
 type IBcnJoinMaps = ReadonlyMap<string, ReadonlyMap<string, string | null>>
 
 /**
+ * Les colonnes jointes sont `nullable` dans les modèles : si une jointure cesse de résoudre, Zod
+ * laisse passer, le job atteint `done` et la dégradation est invisible. Or ces colonnes alimentent
+ * la réponse publique de l'API (`domaines.nsf.cfd.intitule`, `intitule.niveau.cfd.libelle`,
+ * `type.nature.cfd.libelle`). On compte donc les résolutions pour détecter une jointure muette.
+ */
+type IBcnJoinUsage = Map<string, { readonly join: IBcnJoin; attempted: number; resolved: number }>
+
+function createJoinUsage(joins: readonly IBcnJoin[]): IBcnJoinUsage {
+  const usage: IBcnJoinUsage = new Map()
+
+  for (const join of joins) {
+    const cacheKey = joinCacheKey(join)
+
+    if (!usage.has(cacheKey)) {
+      usage.set(cacheKey, { join, attempted: 0, resolved: 0 })
+    }
+  }
+
+  return usage
+}
+
+/**
+ * Le compte est agrégé sur les 4 sources, pas par source : une table principale peut légitimement
+ * n'avoir aucune ligne qui tombe dans une table de jointure donnée. Seule une jointure qui ne
+ * résout rien du tout, alors qu'elle a reçu des clés, signale une rupture.
+ */
+function assertJoinsResolved(usage: IBcnJoinUsage): void {
+  for (const { join, attempted, resolved } of usage.values()) {
+    if (attempted > 0 && resolved === 0) {
+      throw internal("import.bcn: join resolved nothing", {
+        file: join.file,
+        keyColumn: join.keyColumn,
+        valueColumn: join.valueColumn,
+        attempted,
+      })
+    }
+  }
+}
+
+/**
  * Les tables de jointure sont petites (quelques centaines de lignes, hors `n_diplome_sise`) : on les
  * charge en mémoire avant de streamer la table principale. Seules deux colonnes sont retenues.
  */
@@ -228,6 +268,12 @@ async function loadJoinMaps(index: IBcnFileIndex, joins: readonly IBcnJoin[]): P
       throw internal("import.bcn: empty join table", { file: join.file, keyColumn: join.keyColumn })
     }
 
+    // Une `valueColumn` renommée en amont laisse la map pleine de clés mais vide de valeurs :
+    // `map.size` ne détecte pas ce cas, et toutes les colonnes jointes vaudraient `null`.
+    if (![...map.values()].some((value) => value !== null)) {
+      throw internal("import.bcn: join table has no value", { file: join.file, valueColumn: join.valueColumn })
+    }
+
     maps.set(cacheKey, map)
   }
 
@@ -256,7 +302,7 @@ function getAncienDiplomes(data: Record<string, string | null>): string[] {
   return Array.from(result)
 }
 
-async function importBcnSource(index: IBcnFileIndex, joinMaps: IBcnJoinMaps, source: ISourceBcn["source"], date: Date): Promise<number> {
+async function importBcnSource(index: IBcnFileIndex, joinMaps: IBcnJoinMaps, joinUsage: IBcnJoinUsage, source: ISourceBcn["source"], date: Date): Promise<number> {
   logger.info({ source }, "fetching BCN data")
 
   try {
@@ -293,7 +339,27 @@ async function importBcnSource(index: IBcnFileIndex, joinMaps: IBcnJoinMaps, sou
 
         for (const join of descriptor.joins) {
           const key = normalized[join.localKey] ?? null
-          data[join.target] = key === null ? null : (joinMaps.get(joinCacheKey(join))?.get(key) ?? null)
+
+          if (key === null) {
+            data[join.target] = null
+            continue
+          }
+
+          const cacheKey = joinCacheKey(join)
+          const map = joinMaps.get(cacheKey) ?? null
+          const usage = joinUsage.get(cacheKey)
+
+          if (usage !== undefined) {
+            usage.attempted += 1
+
+            // `has` et non la valeur : une valeur vide dans la table de jointure est une donnée
+            // légitime, alors qu'une clé absente est le symptôme qu'on cherche.
+            if (map?.has(key) === true) {
+              usage.resolved += 1
+            }
+          }
+
+          data[join.target] = map?.get(key) ?? null
         }
 
         if (source === "N_FORMATION_DIPLOME") {
@@ -416,17 +482,18 @@ export async function runBcnImporter(): Promise<Record<string, unknown>> {
     const index = await fetchBcnFileIndex()
 
     // Les tables de jointure sont partagées entre les 4 sources : on les charge une seule fois.
-    const joinMaps = await loadJoinMaps(
-      index,
-      Object.values(BCN_SOURCES).flatMap((descriptor) => [...descriptor.joins])
-    )
+    const joins = Object.values(BCN_SOURCES).flatMap((descriptor) => [...descriptor.joins])
+    const joinMaps = await loadJoinMaps(index, joins)
+    const joinUsage = createJoinUsage(joins)
 
     const statsBySource: Record<string, unknown> = {}
 
-    statsBySource["N_FORMATION_DIPLOME"] = await importBcnSource(index, joinMaps, "N_FORMATION_DIPLOME", importDate)
-    statsBySource["N_FORMATION_DIPLOME_ENQUETE_51"] = await importBcnSource(index, joinMaps, "N_FORMATION_DIPLOME_ENQUETE_51", importDate)
-    statsBySource["N_NIVEAU_FORMATION_DIPLOME"] = await importBcnSource(index, joinMaps, "N_NIVEAU_FORMATION_DIPLOME", importDate)
-    statsBySource["V_FORMATION_DIPLOME"] = await importBcnSource(index, joinMaps, "V_FORMATION_DIPLOME", importDate)
+    statsBySource["N_FORMATION_DIPLOME"] = await importBcnSource(index, joinMaps, joinUsage, "N_FORMATION_DIPLOME", importDate)
+    statsBySource["N_FORMATION_DIPLOME_ENQUETE_51"] = await importBcnSource(index, joinMaps, joinUsage, "N_FORMATION_DIPLOME_ENQUETE_51", importDate)
+    statsBySource["N_NIVEAU_FORMATION_DIPLOME"] = await importBcnSource(index, joinMaps, joinUsage, "N_NIVEAU_FORMATION_DIPLOME", importDate)
+    statsBySource["V_FORMATION_DIPLOME"] = await importBcnSource(index, joinMaps, joinUsage, "V_FORMATION_DIPLOME", importDate)
+
+    assertJoinsResolved(joinUsage)
 
     statsBySource["INDICATEUR_CONTINUITE"] = await indicateurDiplomeContinuity(importDate)
 

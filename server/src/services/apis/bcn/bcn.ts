@@ -14,6 +14,11 @@ import { downloadFileAsStream } from "@/utils/apiUtils.js"
 // de fichiers public, sans authentification et avec une mise à jour hebdomadaire (labonnealternance#5967).
 const DEPOT_BASE_URL = "https://fichiers.numerique.gouv.fr"
 
+// Les URLs de téléchargement sont lues dans le JSON du listing, donc fournies par le distant. Axios
+// ignore `baseURL` dès que l'URL est absolue : sans cette borne, un listing altéré redirigerait le
+// téléchargement vers n'importe quel hôte.
+const DEPOT_ORIGIN = new URL(DEPOT_BASE_URL).origin
+
 // Dossier « BCN » du dépôt de fichiers. Les fichiers qu'il contient sont republiés sous de nouveaux
 // identifiants à chaque mise à jour : ils sont donc résolus par nom, jamais codés en dur.
 const DEPOT_FOLDER_ID = "61f6e03a-0ce2-4f5a-8116-ec65bd8dc8d1"
@@ -100,12 +105,28 @@ export async function fetchBcnFileIndex(): Promise<IBcnFileIndex> {
   return index
 }
 
+function assertDepotOrigin(filename: string, url: string): void {
+  let origin: string
+
+  try {
+    origin = new URL(url, DEPOT_BASE_URL).origin
+  } catch {
+    throw internal("api.bcn: malformed file url", { filename, url })
+  }
+
+  if (origin !== DEPOT_ORIGIN) {
+    throw internal("api.bcn: unexpected file origin", { filename, url, expected: DEPOT_ORIGIN })
+  }
+}
+
 export async function fetchBcnFile(index: IBcnFileIndex, filename: string): Promise<ReadStream> {
   const url = index.get(filename) ?? null
 
   if (url === null) {
     throw internal("api.bcn: unable to resolve file", { filename, availableFiles: index.size })
   }
+
+  assertDepotOrigin(filename, url)
 
   try {
     const response = await client.get<ReadStream>(url, { responseType: "stream" })

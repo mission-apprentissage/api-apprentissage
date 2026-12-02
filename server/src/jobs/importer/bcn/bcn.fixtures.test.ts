@@ -28,7 +28,7 @@ describe("fixtures BCN", () => {
   })
 
   it.each(filenames)("%s should not contain personal data", (filename) => {
-    const lines = readFileSync(join(sampleDir, filename), "utf8").split("\r\n")
+    const lines = readFileSync(join(sampleDir, filename), "utf8").split(/\r?\n/)
 
     for (const [index, line] of lines.entries()) {
       for (const [label, pattern] of PERSONAL_DATA_PATTERNS) {

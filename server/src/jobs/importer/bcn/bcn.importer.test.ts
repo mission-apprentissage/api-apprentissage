@@ -66,13 +66,16 @@ function mockDepot({ files = DEPOT_FILES, overrides = {} }: { files?: string[]; 
 
 function headerOnly(filename: string, keptKey: string): string {
   const content = readFileSync(join(fixturesDir, filename), "utf8")
-  const [header, ...rows] = content.split("\r\n")
+  // `.gitattributes` impose `eol=lf` : les fixtures sont stockées en LF, quelles que soient les fins
+  // de ligne au moment où on les écrit. On découpe donc indifféremment LF et CRLF.
+  const [header, ...rows] = content.split(/\r?\n/)
   const kept = rows.find((row) => row.startsWith(`${keptKey};`))
 
   if (kept === undefined) {
     throw new Error(`fixture ${filename} has no row for key ${keptKey}`)
   }
 
+  // Le dépôt, lui, sert du CRLF : on le réémet pour que ce chemin reste couvert.
   return [header, kept, ""].join("\r\n")
 }
 

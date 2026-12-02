@@ -26,6 +26,12 @@ couvre les deux usages. Les en-têtes conservent les colonnes techniques du dép
 `updated_at`, `statut_id`, `date_statut`, `numero_compte`, `gestion_diffusion`) pour vérifier qu'elles
 sont bien ignorées à l'import.
 
+**Fins de ligne** : le dépôt sert du CRLF, mais `.gitattributes` impose `eol=lf` à tout le dépôt. Les
+fixtures sont donc versionnées en LF, et un poste qui vient de les régénérer peut les avoir en CRLF
+sur disque tant qu'il n'a pas refait un `checkout` : les tests ne doivent jamais présumer des fins de
+ligne (`split(/\r?\n/)`). Le chemin CRLF reste couvert par l'override de `bcn.importer.test.ts`, qui
+réémet du CRLF.
+
 ## Les fichiers bruts ne sont pas versionnés
 
 L'ancien répertoire `original/` contenait la copie brute des exports (18 Mo). Il a été supprimé :

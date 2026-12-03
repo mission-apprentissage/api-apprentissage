@@ -3,7 +3,7 @@ import { parseApiAlternanceToken } from "api-alternance-sdk"
 import { CONTACT_EMAIL, offerWriteModelOpenapi } from "api-alternance-sdk/internal"
 import nock, { cleanAll, disableNetConnect, enableNetConnect } from "nock"
 import { communeFixtures, generateFormationInternalFixture, generateOrganisationFixture, generateUserFixture } from "shared/models/fixtures/index"
-import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { generateApiKey } from "@/actions/users.actions.js"
 import config from "@/config.js"
@@ -13,6 +13,9 @@ import { getMcpInstructions, MCP_RATE_LIMIT, MCP_TOOL_NAMES } from "@/services/m
 import { MESSAGES_STATUT } from "@/services/mcp/mcp.tools.js"
 import { getDbCollection } from "@/services/mongodb/mongodbService.js"
 import { JOB_OFFER_WRITE_RATE_LIMIT } from "@/services/security/rateLimits.js"
+
+const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }))
+vi.mock("@sentry/node", async (importOriginal) => ({ ...(await importOriginal<typeof import("@sentry/node")>()), captureException }))
 
 useMongo()
 
@@ -266,6 +269,10 @@ describe("detail_offre", () => {
 })
 
 describe("offres non diffusables", () => {
+  beforeEach(() => {
+    captureException.mockClear()
+  })
+
   it("écarte une offre non diffusable que LBA renverrait malgré multicast_only", async () => {
     nock(`${LBA}/api`)
       .get(`/v3/jobs/${lbaJob.identifier.id}`)
@@ -277,6 +284,7 @@ describe("offres non diffusables", () => {
     expect(result.isError).toBe(true)
     expect(result.text).toBe(`Offre introuvable pour l'identifiant ${lbaJob.identifier.id}.`)
     expect(result.raw).not.toContain(lbaJob.offer.title)
+    expect(captureException).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("offre non diffusable") }))
   })
 
   it("retire des résultats de recherche une offre non diffusable", async () => {
@@ -291,6 +299,7 @@ describe("offres non diffusables", () => {
     const page = JSON.parse(result.text)
     expect(page.resultats.map((r: { id: string }) => r.id)).toEqual([lbaJob.identifier.id])
     expect(page.total).toBe(1)
+    expect(captureException).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("offre non diffusable") }))
   })
 
   it("refuse une offre dont LBA ne précise pas la diffusion", async () => {

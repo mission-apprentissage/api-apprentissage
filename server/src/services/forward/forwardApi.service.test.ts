@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { gzipSync } from "zlib"
 import config from "@/config.js"
 import { errorMiddleware } from "@/server/middlewares/errorMiddleware.js"
-import { forwardApiRequest } from "./forwardApi.service.js"
+import { fetchLbaJson, forwardApiRequest } from "./forwardApi.service.js"
 
 describe("forwardApi.service", () => {
   const baseUrl = config.api.lba.endpoint
@@ -397,5 +397,21 @@ describe("forwardApi.service", () => {
       name: "Gateway Time-out",
       statusCode: 504,
     })
+  })
+
+  it("fetchLbaJson : borne aussi par timeoutMs la lecture d'un corps lent", async () => {
+    nock(baseUrl).get("/v3/jobs/search").delayBody(500).reply(200, { success: true })
+
+    await expect(
+      fetchLbaJson({ path: "/v3/jobs/search", requestInit: { method: "GET" }, timeoutMs: 100 }, { user: basicUser, organisation: null, apiKeyEnv: "production" })
+    ).rejects.toMatchObject({ isBoom: true, output: { statusCode: 504 } })
+  })
+
+  it("fetchLbaJson : lit un corps qui arrive dans le délai", async () => {
+    nock(baseUrl).get("/v3/jobs/search").delayBody(20).reply(200, { success: true })
+
+    await expect(
+      fetchLbaJson({ path: "/v3/jobs/search", requestInit: { method: "GET" }, timeoutMs: 500 }, { user: basicUser, organisation: null, apiKeyEnv: "production" })
+    ).resolves.toEqual({ status: 200, data: { success: true } })
   })
 })

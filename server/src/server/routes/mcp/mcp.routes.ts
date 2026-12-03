@@ -6,11 +6,9 @@ import { z } from "zod/v4-mini"
 import config from "@/config.js"
 import type { Server } from "@/server/server.js"
 import { buildForwardIdentity } from "@/services/forward/forwardApi.service.js"
-import { createMcpServer } from "@/services/mcp/mcp.server.js"
+import { createMcpServer, MCP_RATE_LIMIT } from "@/services/mcp/mcp.server.js"
 
 export const MCP_PATH = "/api/mcp"
-
-export const MCP_RATE_LIMIT = { max: 60, timeWindow: "1 minute" } as const
 
 // Le corps est du JSON-RPC validé par le SDK MCP : ce schéma ne sert qu'à l'authentification.
 const mcpSecuritySchema: ISecuredRouteSchema = {

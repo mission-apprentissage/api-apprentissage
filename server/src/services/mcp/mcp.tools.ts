@@ -1,4 +1,4 @@
-import { badGateway } from "@hapi/boom"
+import { badGateway, internal } from "@hapi/boom"
 import { captureException } from "@sentry/node"
 import type { IFormationSearchApiQuery } from "api-alternance-sdk"
 import { accesHabilitationsSectionOpenapi, CONTACT_EMAIL, demandeHabilitationsOpenapi, getDemandeHabilitationMailto } from "api-alternance-sdk/internal"
@@ -11,9 +11,11 @@ import { fetchLbaJson, getLbaSiteUrl } from "@/services/forward/forwardApi.servi
 import logger from "@/services/logger.js"
 import { getDbCollection } from "@/services/mongodb/mongodbService.js"
 import { isAuthorizedUser } from "@/services/security/authorisationService.js"
+import { JOB_OFFER_WRITE_RATE_LIMIT } from "@/services/security/rateLimits.js"
 import type { IMcpFormation, IMcpOffreDetail, IMcpOffreResume } from "./mcp.mappers.js"
 import {
   formationToMcp,
+  isDiffusable,
   jobOfferToDetail,
   jobOfferToResume,
   searchHitToFormation,
@@ -22,6 +24,7 @@ import {
   zLbaJobSearchResponse,
   zLbaTextSearchResponse,
 } from "./mcp.mappers.js"
+import { createFixedWindowLimiter } from "./mcp.quota.js"
 
 // Erreur dont le message est destiné au modèle appelant : entrée invalide ou ressource introuvable.
 export class McpToolError extends Error {}
@@ -55,7 +58,10 @@ const zCommun = {
 }
 
 export const zRechercherOffresInput = z.object({ ...zCommun, ...zLieu })
-export const zDetailOffreInput = z.object({ id: z.string().min(1).max(100).describe("Identifiant de l'offre, tel que renvoyé par rechercher_offres.") })
+// Les routes LBA lues par identifiant attendent un ObjectId : une autre forme échoue ici, avant tout appel.
+const zIdOffre = z.string().regex(/^[0-9a-f]{24}$/)
+
+export const zDetailOffreInput = z.object({ id: zIdOffre.describe("Identifiant de l'offre (24 caractères hexadécimaux), tel que renvoyé par rechercher_offres.") })
 export const zRechercherFormationsInput = z.object({
   ...zCommun,
   q: zCommun.q.describe("Recherche en texte libre : métier, intitulé, mot-clé. Ne pas combiner avec romes ni rncp."),
@@ -229,6 +235,14 @@ async function searchLbaText(mode: "emplois" | "formations", input: { q: string;
   return parseLba(zLbaTextSearchResponse, path, await fetchLbaJson({ path, querystring, requestInit: { method: "GET" } }, identity))
 }
 
+// LBA filtre en principe les offres non diffusables (offer_multicast en recherche, multicast_only en
+// détail) : en recevoir une signale une régression côté LBA, écartée ici et remontée à Sentry.
+function signalerOffreNonDiffusable(path: string, ids: string[]): void {
+  const error = internal("mcp.tools: offre non diffusable renvoyée par LBA, écartée", { path, ids })
+  logger.error({ err: error }, error.message)
+  captureException(error)
+}
+
 export async function rechercherOffres(input: IRechercherOffresInput, identity: Identity): Promise<IMcpPage<IMcpOffreResume>> {
   if (input.q !== undefined && input.romes !== undefined) {
     throw new McpToolError("Fournir soit q (texte libre), soit romes (codes ROME), pas les deux.")
@@ -252,7 +266,14 @@ export async function rechercherOffres(input: IRechercherOffresInput, identity: 
     radius: geo ? input.rayon_km : undefined,
     target_diploma_level: input.niveau_diplome,
   })
-  const { jobs } = parseLba(zLbaJobSearchResponse, path, await fetchLbaJson({ path, querystring, requestInit: { method: "GET" } }, identity))
+  const { jobs: lbaJobs } = parseLba(zLbaJobSearchResponse, path, await fetchLbaJson({ path, querystring, requestInit: { method: "GET" } }, identity))
+  const jobs = lbaJobs.filter(isDiffusable)
+  if (jobs.length < lbaJobs.length) {
+    signalerOffreNonDiffusable(
+      path,
+      lbaJobs.filter((job) => !isDiffusable(job)).map((job) => job.identifier.id)
+    )
+  }
 
   // /v3/jobs/search n'est pas paginée : la page est découpée ici.
   const start = input.page * MCP_PAGE_SIZE
@@ -273,7 +294,13 @@ export async function detailOffre(input: IDetailOffreInput, identity: Identity):
     throw new McpToolError(`Offre introuvable pour l'identifiant ${input.id}.`)
   }
 
-  return jobOfferToDetail(parseLba(zLbaJobDetailResponse, path, response))
+  const job = parseLba(zLbaJobDetailResponse, path, response)
+  if (!isDiffusable(job)) {
+    signalerOffreNonDiffusable(path, [job.identifier.id])
+    throw new McpToolError(`Offre introuvable pour l'identifiant ${input.id}.`)
+  }
+
+  return jobOfferToDetail(job)
 }
 
 export const DEPOT_OFFRE_HABILITATION = zRoutes.post["/job/v1/offer"].securityScheme.access
@@ -312,7 +339,7 @@ const STATUTS_LBA = {
   WILL_NOT_BE_PUBLISHED: "ne_sera_pas_publiee",
 } as const satisfies Record<z.output<typeof zLbaPublishingResponse>["publishing"]["status"], IMcpStatutPublication["statut"]>
 
-export const zStatutDepotOffreInput = z.object({ id: z.string().min(1).max(100).describe("Identifiant de l'offre, tel que renvoyé par deposer_offre.") })
+export const zStatutDepotOffreInput = z.object({ id: zIdOffre.describe("Identifiant de l'offre (24 caractères hexadécimaux), tel que renvoyé par deposer_offre.") })
 type IStatutDepotOffreInput = z.output<typeof zStatutDepotOffreInput>
 
 export async function statutDepotOffre(input: IStatutDepotOffreInput, identity: Identity): Promise<IMcpStatutPublication> {
@@ -347,11 +374,21 @@ export function getMessageDemandeHabilitationDepot(): string {
   ].join("\n")
 }
 
-export async function deposerOffre(input: IDeposerOffreInput, identity: Identity): Promise<IMcpStatutPublication> {
+const depotLimiter = createFixedWindowLimiter({ max: JOB_OFFER_WRITE_RATE_LIMIT.max, windowMs: JOB_OFFER_WRITE_RATE_LIMIT.timeWindow })
+
+export async function deposerOffre(input: IDeposerOffreInput, identity: Identity, apiKeyId: string): Promise<IMcpStatutPublication> {
   // Même contrôle que l'authorizationnMiddleware de POST /job/v1/offer : rôle de l'organisation,
   // de l'administrateur ou de la clé sandbox.
   if (!isAuthorizedUser(DEPOT_OFFRE_HABILITATION, identity.user, { users: [] }, identity.organisation, identity.apiKeyEnv)) {
     throw new McpForbiddenError(getMessageDemandeHabilitationDepot())
+  }
+
+  // Même quota que POST /job/v1/offer, compté à part : le quota de la route MCP couvre tous les outils.
+  const attenteMs = depotLimiter.consume(apiKeyId)
+  if (attenteMs !== null) {
+    throw new McpToolError(
+      `Quota de dépôt atteint : ${JOB_OFFER_WRITE_RATE_LIMIT.max} dépôts d'offre par minute et par clé d'API, comme POST /job/v1/offer. Réessayer dans ${Math.ceil(attenteMs / 1000)} secondes.`
+    )
   }
 
   const path = "/v3/jobs"

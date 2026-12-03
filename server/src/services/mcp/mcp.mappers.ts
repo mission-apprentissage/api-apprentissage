@@ -5,6 +5,7 @@ import * as z from "zod/v4"
 // Les schémas ci-dessous sont des listes blanches : tout champ LBA absent d'un schéma (coordonnées
 // du recruteur, identifiant de destinataire, lien de candidature externe…) est écarté au parsing.
 // `lba_url` est obligatoire : une réponse LBA sans lien de fiche est une erreur, pas un résultat dégradé.
+// `offer.multicast` aussi : le MCP vérifie lui-même qu'une offre est diffusable (cf. isDiffusable).
 
 const zLbaJobOffer = z.object({
   identifier: z.object({ id: z.string() }),
@@ -24,6 +25,7 @@ const zLbaJobOffer = z.object({
   }),
   offer: z.object({
     title: z.string(),
+    multicast: z.boolean(),
     description: z.string().nullish(),
     rome_codes: z.array(z.string()).nullish(),
     target_diploma: z.object({ european: z.string().nullish(), label: z.string().nullish() }).nullish(),
@@ -61,6 +63,10 @@ export const zLbaTextSearchResponse = z.object({
 })
 
 type ILbaJobOffer = z.output<typeof zLbaJobOffer>
+
+export function isDiffusable(job: ILbaJobOffer): boolean {
+  return job.offer.multicast
+}
 type ILbaSearchHit = z.output<typeof zLbaSearchHit>
 
 const EXCERPT_MAX_LENGTH = 500

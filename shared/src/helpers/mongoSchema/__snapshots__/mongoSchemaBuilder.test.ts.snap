@@ -4315,6 +4315,7 @@ exports[`zodToMongoSchema > should convert indicateurs.usage_mcp schema 1`] = `
       "enum": [
         "success",
         "tool_error",
+        "forbidden",
         "server_error",
       ],
     },

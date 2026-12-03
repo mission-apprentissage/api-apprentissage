@@ -7,7 +7,7 @@ const collectionName = "indicateurs.usage_mcp" as const
 
 const indexes: IModelDescriptorGeneric["indexes"] = [[{ date: 1, user_id: 1, api_key_id: 1, tool: 1, client: 1, status: 1 }, { unique: true }]]
 
-export const zIndicateurUsageMcpStatus = z.enum(["success", "tool_error", "server_error"])
+export const zIndicateurUsageMcpStatus = z.enum(["success", "tool_error", "forbidden", "server_error"])
 
 export const zIndicateurUsageMcp = z.object({
   _id: zObjectIdMini,

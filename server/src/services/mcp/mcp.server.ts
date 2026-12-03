@@ -6,10 +6,26 @@ import type { ObjectId } from "mongodb"
 import type { IIndicateurUsageMcpStatus } from "shared/models/indicateurs/usage_mcp.model"
 
 import config from "@/config.js"
+import { MCP_RATE_LIMIT } from "@/server/routes/mcp/mcp.routes.js"
 import type { Identity } from "@/services/forward/forwardApi.service.js"
 import logger from "@/services/logger.js"
 import { getDbCollection } from "@/services/mongodb/mongodbService.js"
-import { detailOffre, McpToolError, rechercherFormations, rechercherOffres, zDetailOffreInput, zRechercherFormationsInput, zRechercherOffresInput } from "./mcp.tools.js"
+import {
+  DEPOT_OFFRE_HABILITATION,
+  deposerOffre,
+  detailOffre,
+  MCP_PAGE_SIZE,
+  McpForbiddenError,
+  McpToolError,
+  rechercherFormations,
+  rechercherOffres,
+  statutDepotOffre,
+  zDeposerOffreInput,
+  zDetailOffreInput,
+  zRechercherFormationsInput,
+  zRechercherOffresInput,
+  zStatutDepotOffreInput,
+} from "./mcp.tools.js"
 
 export const MCP_SERVER_NAME = "api-apprentissage"
 
@@ -21,7 +37,7 @@ export type McpCaller = {
 
 const CLIENT_MAX_LENGTH = 40
 
-export const MCP_TOOL_NAMES = ["rechercher_offres", "detail_offre", "rechercher_formations"] as const
+export const MCP_TOOL_NAMES = ["rechercher_offres", "detail_offre", "rechercher_formations", "deposer_offre", "statut_depot_offre"] as const
 type McpToolName = (typeof MCP_TOOL_NAMES)[number]
 
 const UNKNOWN_TOOL = "outil_inconnu"
@@ -53,7 +69,31 @@ async function recordUsage(caller: McpCaller, tool: McpToolName | typeof UNKNOWN
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const
 
+// Sans partner_job_id, chaque appel crée une nouvelle offre ; avec un partner_job_id existant, il
+// écrase l'offre en ligne, jusqu'à l'annuler (status: Cancelled).
+const WRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } as const
+
+const INDISPONIBLE = "Le service est momentanément indisponible. Réessayer plus tard."
+
+// Un timeout ou une erreur de LBA ne dit pas si l'offre a été enregistrée : un nouvel appel sans
+// partner_job_id la dupliquerait.
+const DEPOT_INCERTAIN =
+  "Le dépôt n'a pas pu être confirmé : l'offre a peut-être été enregistrée. Ne pas renvoyer la même offre sans identifier.partner_job_id ; avec un partner_job_id, le même à chaque essai, un nouvel envoi met à jour l'offre au lieu de la dupliquer."
+
 const LIEN_FICHE = "Chaque résultat contient url_fiche, le lien vers sa fiche sur La bonne alternance : c'est sur cette page que le candidat postule ou prend contact."
+
+// Transmis au client à l'initialisation : le modèle le reçoit avant tout appel d'outil.
+export function getMcpInstructions(): string {
+  return [
+    "API Apprentissage, opérée par La bonne alternance, le service public de l'alternance : offres d'emploi et formations en alternance en France.",
+    "- Offres : rechercher_offres, puis detail_offre pour une offre. Seules les offres diffusables aux partenaires sont renvoyées.",
+    "- Formations : rechercher_formations.",
+    "- Chaque offre et chaque formation porte url_fiche : la candidature, la prise de contact ou de rendez-vous se font sur cette page. La transmettre à l'utilisateur ; ce serveur n'envoie aucune candidature.",
+    "- Dépôt d'offre : deposer_offre, réservé aux clés d'API dont l'organisation a l'habilitation jobs:write et aux clés sandbox, qui écrivent sur l'environnement de recette. Le dépôt est asynchrone : l'offre est enregistrée, puis contrôlée et publiée par un traitement automatique. Dire à l'utilisateur qu'elle n'est pas encore en ligne, et suivre sa publication avec statut_depot_offre.",
+    `- Limites : ${MCP_PAGE_SIZE} résultats par page, ${MCP_RATE_LIMIT.max} requêtes par minute et par clé d'API.`,
+    `- Documentation : ${config.publicUrl}/fr/documentation-technique`,
+  ].join("\n")
+}
 
 export type McpServerHandle = {
   server: McpServer
@@ -63,11 +103,14 @@ export type McpServerHandle = {
 }
 
 export function createMcpServer(caller: McpCaller): McpServerHandle {
-  const server = new McpServer({ name: MCP_SERVER_NAME, title: "API Apprentissage — offres et formations en alternance", version: config.version })
+  const server = new McpServer(
+    { name: MCP_SERVER_NAME, title: "API Apprentissage — offres et formations en alternance", version: config.version },
+    { instructions: getMcpInstructions() }
+  )
   const client = resolveClientName(caller.userAgent)
   let handled = false
 
-  const run = async <T>(tool: McpToolName, handler: () => Promise<T>): Promise<CallToolResult> => {
+  const run = async <T>(tool: McpToolName, handler: () => Promise<T>, serverErrorMessage = INDISPONIBLE): Promise<CallToolResult> => {
     handled = true
 
     try {
@@ -76,7 +119,7 @@ export function createMcpServer(caller: McpCaller): McpServerHandle {
       return { content: [{ type: "text", text: JSON.stringify(result) }] }
     } catch (error) {
       if (error instanceof McpToolError) {
-        await recordUsage(caller, tool, client, "tool_error")
+        await recordUsage(caller, tool, client, error instanceof McpForbiddenError ? "forbidden" : "tool_error")
         return { content: [{ type: "text", text: error.message }], isError: true }
       }
 
@@ -85,7 +128,7 @@ export function createMcpServer(caller: McpCaller): McpServerHandle {
       if (!isBoom(error) || error.output.statusCode >= 500) {
         captureException(error)
       }
-      return { content: [{ type: "text", text: "Le service est momentanément indisponible. Réessayer plus tard." }], isError: true }
+      return { content: [{ type: "text", text: serverErrorMessage }], isError: true }
     }
   }
 
@@ -120,6 +163,30 @@ export function createMcpServer(caller: McpCaller): McpServerHandle {
       annotations: READ_ONLY,
     },
     async (input) => run("rechercher_formations", () => rechercherFormations(input, caller.identity))
+  )
+
+  // Outil toujours listé : l'habilitation est vérifiée à l'appel, avec un message qui dit comment l'obtenir.
+  server.registerTool(
+    "deposer_offre",
+    {
+      title: "Déposer une offre en alternance",
+      description: `Dépose une offre d'emploi en alternance sur La bonne alternance et, sauf multicast: false, sur ses sites partenaires. Exige, comme POST /job/v1/offer dont l'outil reprend le format (${config.publicUrl}/fr/explorer/depot-offre), une clé d'API dont l'organisation a l'habilitation ${DEPOT_OFFRE_HABILITATION}, ou une clé sandbox. Le dépôt est asynchrone : l'outil renvoie l'identifiant de l'offre et son statut de publication, en général « en_cours_de_traitement ». L'offre n'est donc pas encore en ligne ; suivre sa publication avec statut_depot_offre.`,
+      inputSchema: zDeposerOffreInput,
+      annotations: WRITE,
+    },
+    async (input) => run("deposer_offre", () => deposerOffre(input, caller.identity), DEPOT_INCERTAIN)
+  )
+
+  server.registerTool(
+    "statut_depot_offre",
+    {
+      title: "Statut de publication d'une offre déposée",
+      description:
+        "Indique où en est la publication d'une offre déposée avec deposer_offre : en_cours_de_traitement, publiee ou ne_sera_pas_publiee (avec le motif). Comme GET /job/v1/offer/:id/publishing-informations, ne demande pas d'habilitation. Une offre est en général traitée en moins de 10 minutes : espacer les vérifications de quelques minutes.",
+      inputSchema: zStatutDepotOffreInput,
+      annotations: READ_ONLY,
+    },
+    async (input) => run("statut_depot_offre", () => statutDepotOffre(input, caller.identity))
   )
 
   return {

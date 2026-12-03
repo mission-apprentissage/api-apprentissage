@@ -1,11 +1,16 @@
 import { useMongo } from "@tests/mongo.test.utils.js"
+import { parseApiAlternanceToken } from "api-alternance-sdk"
+import { CONTACT_EMAIL, offerWriteModelOpenapi } from "api-alternance-sdk/internal"
 import nock, { cleanAll, disableNetConnect, enableNetConnect } from "nock"
-import { communeFixtures, generateFormationInternalFixture, generateUserFixture } from "shared/models/fixtures/index"
+import { communeFixtures, generateFormationInternalFixture, generateOrganisationFixture, generateUserFixture } from "shared/models/fixtures/index"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import { generateApiKey } from "@/actions/users.actions.js"
+import config from "@/config.js"
 import type { Server } from "@/server/server.js"
 import createServer from "@/server/server.js"
+import { getMcpInstructions, MCP_TOOL_NAMES } from "@/services/mcp/mcp.server.js"
+import { MESSAGES_STATUT } from "@/services/mcp/mcp.tools.js"
 import { getDbCollection } from "@/services/mongodb/mongodbService.js"
 import { MCP_RATE_LIMIT } from "./mcp.routes.js"
 
@@ -178,13 +183,18 @@ describe("requêtes groupées", () => {
 })
 
 describe("tools/list", () => {
-  it("expose exactement les trois outils, tous en lecture seule", async () => {
+  it("expose les trois outils de lecture et l'outil de dépôt, même à une clé sans habilitation", async () => {
     const response = await rpc("tools/list", {})
 
     expect(response.statusCode).toBe(200)
-    const { tools } = rpcResult<{ tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] }>(response)
-    expect(tools.map((t) => t.name).sort()).toEqual(["detail_offre", "rechercher_formations", "rechercher_offres"])
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
+    const { tools } = rpcResult<{ tools: { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }[] }>(response)
+    expect(Object.fromEntries(tools.map((t) => [t.name, [t.annotations?.readOnlyHint, t.annotations?.destructiveHint]]))).toEqual({
+      detail_offre: [true, false],
+      rechercher_formations: [true, false],
+      rechercher_offres: [true, false],
+      deposer_offre: [false, true],
+      statut_depot_offre: [true, false],
+    })
   })
 })
 
@@ -458,6 +468,327 @@ describe("rechercher_formations", () => {
     expect(JSON.parse(result.text).resultats).toEqual([
       { id: "cle-1", titre: "BTS Commerce", organisme: "CFA du Centre", lieu: "Tours", niveau_diplome: "5", extrait: null, url_fiche: `${LBA}/formation/cle-1/bts-commerce` },
     ])
+  })
+})
+
+describe("deposer_offre", () => {
+  const organisations = {
+    jobWrite: generateOrganisationFixture({ nom: "Org Job Write", slug: "org-job-write", habilitations: ["jobs:write"] }),
+    autres: generateOrganisationFixture({ nom: "Org Autres", slug: "org-autres", habilitations: ["applications:write", "appointments:write"] }),
+    aucune: generateOrganisationFixture({ nom: "Org Aucune", slug: "org-aucune", habilitations: [] }),
+  }
+
+  const deposants = {
+    jobWrite: generateUserFixture({ email: "job-write@exemple.fr", is_admin: false, organisation: organisations.jobWrite.nom }),
+    autres: generateUserFixture({ email: "autres@exemple.fr", is_admin: false, organisation: organisations.autres.nom }),
+    aucune: generateUserFixture({ email: "aucune@exemple.fr", is_admin: false, organisation: organisations.aucune.nom }),
+    adminSansHabilitation: generateUserFixture({ email: "admin-aucune@exemple.fr", is_admin: true, organisation: organisations.aucune.nom }),
+    adminJobWrite: generateUserFixture({ email: "admin-job-write@exemple.fr", is_admin: true, organisation: organisations.jobWrite.nom }),
+  }
+
+  type Cle = "sansOrganisation" | "aucune" | "autres" | "adminSansHabilitation" | "jobWrite" | "adminJobWrite" | "sandboxSansOrganisation" | "autresSandbox"
+  const cles = {} as Record<Cle, string>
+
+  beforeEach(async () => {
+    await Promise.all([getDbCollection("organisations").insertMany(Object.values(organisations)), getDbCollection("users").insertMany(Object.values(deposants))])
+    const generer = async (env: "production" | "sandbox", user: (typeof deposants)[keyof typeof deposants]) => (await generateApiKey("", env, user)).value
+    Object.assign(cles, {
+      sansOrganisation: tokens.alice,
+      sandboxSansOrganisation: tokens.aliceSandbox,
+      aucune: await generer("production", deposants.aucune),
+      autres: await generer("production", deposants.autres),
+      adminSansHabilitation: await generer("production", deposants.adminSansHabilitation),
+      jobWrite: await generer("production", deposants.jobWrite),
+      adminJobWrite: await generer("production", deposants.adminJobWrite),
+      autresSandbox: await generer("sandbox", deposants.autres),
+    })
+  })
+
+  const offreADeposer = {
+    identifier: { partner_job_id: "offre-123" },
+    workplace: { siret: "13002526500013" },
+    apply: { email: "recrutement@entreprise.example" },
+    contract: { type: ["Apprentissage"], duration: 12 },
+    offer: { title: "Boulanger", description: "Fabrication du pain et des viennoiseries dans notre atelier." },
+  }
+
+  const messageSansHabilitation = `Cette clé d'API n'a pas l'habilitation jobs:write, requise pour déposer une offre. Pour la demander, écrire à ${CONTACT_EMAIL} (cf. ${config.publicUrl}/fr/documentation-technique#section/Acces-et-habilitations).`
+
+  // Intercepteurs posés sur les deux upstreams : un refus doit tenir au contrôle d'habilitation, pas à l'absence de réponse.
+  const ID_OFFRE = "6750a1b2c3d4e5f6a7b8c9d0"
+  const PUBLISHING_PATH = `/v3/jobs/${ID_OFFRE}/publishing-informations`
+  const EN_COURS = { publishing: { status: "WILL_BE_PUBLISHED" } }
+
+  // La lecture du statut n'est interceptée que pour le MCP : la route REST ne la fait pas.
+  const interceptDepot = ({ statut = true } = {}) => {
+    const intercept = (base: string) => {
+      const scope = nock(`${base}/api`).post("/v3/jobs").reply(200, { id: ID_OFFRE })
+      return statut ? scope.get(PUBLISHING_PATH).reply(200, EN_COURS) : scope
+    }
+    return { production: intercept(LBA), sandbox: intercept(LBA_SANDBOX) }
+  }
+  const consommes = (scopes: ReturnType<typeof interceptDepot>) => ({ production: scopes.production.isDone(), sandbox: scopes.sandbox.isDone() })
+
+  const DEPOT_INCERTAIN =
+    "Le dépôt n'a pas pu être confirmé : l'offre a peut-être été enregistrée. Ne pas renvoyer la même offre sans identifier.partner_job_id ; avec un partner_job_id, le même à chaque essai, un nouvel envoi met à jour l'offre au lieu de la dupliquer."
+
+  const REFUS: Cle[] = ["sansOrganisation", "aucune", "autres", "adminSansHabilitation"]
+  const ADMIS: Cle[] = ["jobWrite", "adminJobWrite", "sandboxSansOrganisation", "autresSandbox"]
+
+  it.each(REFUS)("refuse le dépôt sans appeler La bonne alternance (clé %s)", async (cle) => {
+    const scopes = interceptDepot()
+
+    const result = await callTool("deposer_offre", offreADeposer, { token: cles[cle] })
+
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe(messageSansHabilitation)
+    expect(consommes(scopes)).toEqual({ production: false, sandbox: false })
+    expect(await usageRows()).toEqual([{ tool: "deposer_offre", client: "lightmyrequest", status: "forbidden", count: 1 }])
+  })
+
+  it.each([...REFUS.map((cle) => [cle, false] as const), ...ADMIS.map((cle) => [cle, true] as const)])(
+    "rend le même verdict que POST /job/v1/offer (clé %s, admise : %s)",
+    async (cle, admise) => {
+      const restScopes = interceptDepot({ statut: false })
+      const rest = await app.inject({ method: "POST", url: "/api/job/v1/offer", body: offreADeposer, headers: { authorization: `Bearer ${cles[cle]}` } })
+      const restUpstream = consommes(restScopes)
+      cleanAll()
+
+      const mcpScopes = interceptDepot()
+      const mcp = await callTool("deposer_offre", offreADeposer, { token: cles[cle] })
+
+      expect.soft(rest.statusCode).toBe(admise ? 200 : 403)
+      expect.soft(mcp.isError).toBe(!admise)
+      // Une clé sandbox écrit en recette, jamais en production.
+      expect.soft(consommes(mcpScopes)).toEqual(restUpstream)
+      expect.soft(restUpstream).toEqual({ production: admise && !cle.toLowerCase().includes("sandbox"), sandbox: admise && cle.toLowerCase().includes("sandbox") })
+    }
+  )
+
+  it("transmet l'offre à La bonne alternance avec le jeton de l'organisation et renvoie son identifiant", async () => {
+    let token = ""
+    const scope = nock(`${LBA}/api`)
+      .post("/v3/jobs", (body) => {
+        expect.soft(body).toEqual(offreADeposer)
+        return true
+      })
+      .matchHeader("authorization", (value) => {
+        token = value
+        return true
+      })
+      .reply(200, { id: ID_OFFRE })
+      .get(PUBLISHING_PATH)
+      .reply(200, EN_COURS)
+
+    const result = await callTool("deposer_offre", offreADeposer, { token: cles.jobWrite })
+
+    expect(scope.isDone()).toBe(true)
+    expect(result.isError).toBe(false)
+    expect(JSON.parse(result.text)).toEqual({ id: ID_OFFRE, statut: "en_cours_de_traitement", motif: null, message: MESSAGES_STATUT.en_cours_de_traitement })
+    expect(result.text).toContain("pas encore en ligne")
+    await expect(parseApiAlternanceToken({ token, publicKey: config.api.alternance.public_cert })).resolves.toEqual({
+      success: true,
+      data: {
+        email: deposants.jobWrite.email,
+        organisation: organisations.jobWrite.nom,
+        habilitations: { "jobs:write": true, "applications:write": false, "appointments:write": false },
+        env: "production",
+      },
+    })
+    expect(await usageRows()).toEqual([{ tool: "deposer_offre", client: "lightmyrequest", status: "success", count: 1 }])
+  })
+
+  it("renvoie le motif quand La bonne alternance annonce que l'offre ne sera pas publiée", async () => {
+    nock(`${LBA}/api`)
+      .post("/v3/jobs")
+      .reply(200, { id: ID_OFFRE })
+      .get(PUBLISHING_PATH)
+      .reply(200, { publishing: { status: "WILL_NOT_BE_PUBLISHED", error: { code: "CLOSED_COMPANY", label: "The company is closed" } } })
+
+    const result = await callTool("deposer_offre", offreADeposer, { token: cles.jobWrite })
+
+    expect(result.isError).toBe(false)
+    expect(JSON.parse(result.text)).toEqual({
+      id: ID_OFFRE,
+      statut: "ne_sera_pas_publiee",
+      motif: { code: "CLOSED_COMPANY", libelle: "The company is closed" },
+      message: MESSAGES_STATUT.ne_sera_pas_publiee,
+    })
+  })
+
+  it("confirme l'enregistrement quand le statut est illisible, sans présenter le dépôt comme un échec", async () => {
+    const scope = nock(`${LBA}/api`).post("/v3/jobs").reply(200, { id: ID_OFFRE }).get(PUBLISHING_PATH).reply(500, { statusCode: 500 })
+
+    const result = await callTool("deposer_offre", offreADeposer, { token: cles.jobWrite })
+
+    expect(scope.isDone()).toBe(true)
+    expect(result.isError).toBe(false)
+    expect(JSON.parse(result.text)).toEqual({ id: ID_OFFRE, statut: "inconnu", motif: null, message: MESSAGES_STATUT.inconnu })
+    expect(await usageRows()).toEqual([{ tool: "deposer_offre", client: "lightmyrequest", status: "success", count: 1 }])
+  })
+
+  it("relaie au modèle le message de validation de La bonne alternance (400)", async () => {
+    nock(`${LBA}/api`).post("/v3/jobs").reply(400, { statusCode: 400, error: "Bad Request", message: "apply: At least one of url, email, or phone is required" })
+
+    const result = await callTool("deposer_offre", { ...offreADeposer, apply: {} }, { token: cles.jobWrite })
+
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe("La bonne alternance a refusé l'offre : apply: At least one of url, email, or phone is required")
+    expect(await usageRows()).toEqual([{ tool: "deposer_offre", client: "lightmyrequest", status: "tool_error", count: 1 }])
+  })
+
+  it("traite un 403 de La bonne alternance en erreur serveur : les deux contrôles divergent", async () => {
+    nock(`${LBA}/api`).post("/v3/jobs").reply(403, { statusCode: 403, error: "Forbidden", message: "Unauthorized" })
+
+    const result = await callTool("deposer_offre", offreADeposer, { token: cles.jobWrite })
+
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe(DEPOT_INCERTAIN)
+    expect(await usageRows()).toEqual([{ tool: "deposer_offre", client: "lightmyrequest", status: "server_error", count: 1 }])
+  })
+
+  it.each([
+    ["une erreur 500", () => nock(`${LBA}/api`).post("/v3/jobs").reply(500, { statusCode: 500, message: "Internal Server Error" })],
+    ["une coupure réseau", () => nock(`${LBA}/api`).post("/v3/jobs").replyWithError({ code: "ECONNRESET", message: "socket hang up" })],
+  ])("signale une issue incertaine, sans inviter à renvoyer l'offre à l'identique, après %s", async (_label, intercept) => {
+    const scope = intercept()
+
+    const result = await callTool("deposer_offre", offreADeposer, { token: cles.jobWrite })
+
+    expect(scope.isDone()).toBe(true)
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe(DEPOT_INCERTAIN)
+  })
+
+  it("rejette un SIRET invalide avant tout appel à La bonne alternance", async () => {
+    const scopes = interceptDepot()
+
+    const result = await callTool("deposer_offre", { ...offreADeposer, workplace: { siret: "1300252650001" } }, { token: cles.jobWrite })
+
+    expect(result.isError).toBe(true)
+    expect(consommes(scopes)).toEqual({ production: false, sandbox: false })
+  })
+
+  it("garde les outils de lecture accessibles sans habilitation", async () => {
+    nock(`${LBA}/api`).get("/v3/jobs/search").query(true).reply(200, { jobs: [], recruiters: [], warnings: [] })
+
+    const result = await callTool("rechercher_offres", { romes: ["M1805"] }, { token: cles.aucune })
+
+    expect(result.isError).toBe(false)
+  })
+})
+
+describe("statut_depot_offre", () => {
+  const ID_OFFRE = "6750a1b2c3d4e5f6a7b8c9d0"
+  const PUBLISHING_PATH = `/v3/jobs/${ID_OFFRE}/publishing-informations`
+
+  it.each([
+    ["WILL_BE_PUBLISHED", "en_cours_de_traitement"],
+    ["PUBLISHED", "publiee"],
+  ] as const)("traduit le statut LBA %s en %s, sans habilitation", async (lba, statut) => {
+    const scope = nock(`${LBA}/api`)
+      .get(PUBLISHING_PATH)
+      .reply(200, { publishing: { status: lba } })
+
+    const result = await callTool("statut_depot_offre", { id: ID_OFFRE })
+
+    expect(scope.isDone()).toBe(true)
+    expect(JSON.parse(result.text)).toEqual({ id: ID_OFFRE, statut, motif: null, message: MESSAGES_STATUT[statut] })
+  })
+
+  it.each([404, 400])("répond « aucune offre » quand LBA répond %i", async (status) => {
+    nock(`${LBA}/api`).get(PUBLISHING_PATH).reply(status, { statusCode: status })
+
+    const result = await callTool("statut_depot_offre", { id: ID_OFFRE })
+
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe(`Aucune offre déposée trouvée pour l'identifiant ${ID_OFFRE}.`)
+    expect(await usageRows()).toEqual([{ tool: "statut_depot_offre", client: "lightmyrequest", status: "tool_error", count: 1 }])
+  })
+})
+
+describe("auto-description", () => {
+  type JsonSchema = { description?: string; type?: unknown; properties?: Record<string, JsonSchema>; items?: JsonSchema; anyOf?: JsonSchema[] }
+
+  function sansDescription(schema: JsonSchema, path: string): string[] {
+    const inner = schema.anyOf?.find((s) => s.type !== "null") ?? schema
+    const objet = inner.type === "object" ? inner : inner.type === "array" && inner.items?.type === "object" ? inner.items : null
+    return Object.entries(objet?.properties ?? {}).flatMap(([key, child]) => {
+      const childPath = path ? `${path}.${key}` : key
+      return [...(child.description ? [] : [childPath]), ...sansDescription(child, childPath)]
+    })
+  }
+
+  it("décrit chaque outil et chacun de ses paramètres, à toute profondeur", async () => {
+    const { tools } = rpcResult<{ tools: { name: string; title?: string; description?: string; inputSchema: JsonSchema }[] }>(await rpc("tools/list", {}))
+
+    for (const tool of tools) {
+      expect.soft(tool.title, `titre de ${tool.name}`).toBeTruthy()
+      expect.soft(tool.description, `description de ${tool.name}`).toBeTruthy()
+      expect.soft(sansDescription(tool.inputSchema, ""), `paramètres sans description dans ${tool.name}`).toEqual([])
+    }
+  })
+
+  it("donne au client, dès l'initialisation, le mode d'emploi et le caractère asynchrone du dépôt", async () => {
+    const response = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } })
+
+    const { instructions } = rpcResult<{ instructions?: string }>(response)
+    expect(instructions).toBe(getMcpInstructions())
+    for (const outil of MCP_TOOL_NAMES) {
+      expect.soft(instructions, `outil ${outil} absent des instructions`).toContain(outil)
+    }
+    expect(instructions).toContain("asynchrone")
+  })
+})
+
+describe("schéma de deposer_offre", () => {
+  type JsonSchema = Record<string, unknown>
+
+  // offer.origin est déprécié dans JobOfferWrite : l'outil ne le propose pas.
+  const ABSENTS = new Set(["offer.origin"])
+  const CONTRAINTES = ["pattern", "enum", "minLength", "maxLength", "minimum", "maxItems"] as const
+
+  const hasType = (schema: JsonSchema, type: string) => schema.type === type || (Array.isArray(schema.type) && schema.type.includes(type))
+  const unwrapNullable = (schema: JsonSchema): JsonSchema => {
+    const nonNull = ((schema.anyOf ?? []) as JsonSchema[]).filter((s) => s.type !== "null")
+    return nonNull.length === 1 ? nonNull[0] : schema
+  }
+
+  function compare(reference: JsonSchema, rawActual: JsonSchema, path: string) {
+    const actual = unwrapNullable(rawActual)
+
+    if (hasType(reference, "object")) {
+      const refProps = reference.properties as Record<string, JsonSchema>
+      const actualProps = (actual.properties ?? {}) as Record<string, JsonSchema>
+      const attendues = Object.keys(refProps).filter((key) => !ABSENTS.has(path ? `${path}.${key}` : key))
+      expect.soft(Object.keys(actualProps).sort(), `propriétés de ${path || "la racine"}`).toEqual(attendues.sort())
+      expect.soft([...((actual.required ?? []) as string[])].sort(), `required de ${path || "la racine"}`).toEqual([...((reference.required ?? []) as string[])].sort())
+      for (const key of attendues) {
+        if (actualProps[key]) compare(refProps[key], actualProps[key], path ? `${path}.${key}` : key)
+      }
+      return
+    }
+
+    if (hasType(reference, "array")) {
+      compare(reference.items as JsonSchema, actual.items as JsonSchema, `${path}[]`)
+    }
+
+    for (const contrainte of CONTRAINTES) {
+      if (contrainte in reference) {
+        expect.soft(actual[contrainte], `${contrainte} de ${path}`).toEqual(reference[contrainte])
+      }
+    }
+  }
+
+  it("publie dans tools/list le format de JobOfferWrite, le corps de POST /job/v1/offer", async () => {
+    if (!("schema" in offerWriteModelOpenapi)) {
+      throw new Error("JobOfferWrite n'expose plus son schéma : la conformité de deposer_offre n'est plus vérifiable")
+    }
+    const { tools } = rpcResult<{ tools: { name: string; inputSchema: JsonSchema }[] }>(await rpc("tools/list", {}))
+    const depot = tools.find((tool) => tool.name === "deposer_offre")
+    if (!depot) throw new Error("deposer_offre absent de tools/list")
+
+    compare(offerWriteModelOpenapi.schema as JsonSchema, depot.inputSchema, "")
   })
 })
 

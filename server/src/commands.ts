@@ -18,6 +18,7 @@ import createServer from "./server/server.js"
 import { checkForwardSandboxConfig, createAuthToken } from "./services/forward/forwardApi.service.js"
 import logger from "./services/logger.js"
 import { closeMailer } from "./services/mailer/mailer.js"
+import { writeMcpRegistryServerJson } from "./services/mcp/mcp.registry.js"
 import { closeMongodbConnection, configureDbSchemaValidation, getDbCollection } from "./services/mongodb/mongodbService.js"
 import { closeSentry } from "./services/sentry/sentry.js"
 import { sleep } from "./utils/asyncUtils.js"
@@ -267,6 +268,15 @@ program
 
     await writeFile(join(process.cwd(), "..", outputDocFile), JSON.stringify(doc, null, 2))
     await writeFile(join(process.cwd(), "..", outputOperationFile), JSON.stringify(operation, null, 2))
+  })
+
+program
+  .command("dev:mcp:registry")
+  .description("Génère le server.json du registre MCP officiel (mcp-publisher publish <outputFile>)")
+  .argument("<outputFile>", "Fichier server.json à écrire")
+  .argument("<version>", "Version publiée, unique pour chaque publication (semver)")
+  .action(async (outputFile, version) => {
+    await writeMcpRegistryServerJson(join(process.cwd(), "..", outputFile), version)
   })
 
 export async function startCLI() {

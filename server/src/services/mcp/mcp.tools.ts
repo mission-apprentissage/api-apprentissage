@@ -1,7 +1,7 @@
 import { badGateway } from "@hapi/boom"
 import { captureException } from "@sentry/node"
 import type { IFormationSearchApiQuery } from "api-alternance-sdk"
-import { accesHabilitationsSectionOpenapi, CONTACT_EMAIL } from "api-alternance-sdk/internal"
+import { accesHabilitationsSectionOpenapi, CONTACT_EMAIL, demandeHabilitationsOpenapi, getDemandeHabilitationMailto } from "api-alternance-sdk/internal"
 import { zRoutes } from "shared"
 import * as z from "zod/v4"
 import config from "@/config.js"
@@ -334,14 +334,24 @@ export async function statutDepotOffre(input: IStatutDepotOffreInput, identity: 
   }
 }
 
+// Même parcours que la doc technique (section « Accès et habilitations ») : demande par e-mail, accord
+// à l'organisation, clé sandbox pour tester en attendant.
+export function getMessageDemandeHabilitationDepot(): string {
+  const { subject } = demandeHabilitationsOpenapi[DEPOT_OFFRE_HABILITATION]
+  return [
+    `Cette clé d'API n'a pas l'habilitation ${DEPOT_OFFRE_HABILITATION}, requise pour déposer une offre.`,
+    `Pour l'obtenir, l'utilisateur écrit à ${CONTACT_EMAIL}, objet « ${subject.fr} », en précisant son organisation et l'usage visé. E-mail pré-rempli : ${getDemandeHabilitationMailto(DEPOT_OFFRE_HABILITATION, "fr")}`,
+    "L'habilitation est accordée à l'organisation : elle s'applique aussitôt à toutes ses clés production, sans en créer de nouvelle.",
+    `En attendant, une clé sandbox, créée sur ${config.publicUrl}/fr/compte/profil, permet de tester le dépôt sur l'environnement de test.`,
+    `Détails : ${config.publicUrl}/fr/documentation-technique#${accesHabilitationsSectionOpenapi.anchor.fr}`,
+  ].join("\n")
+}
+
 export async function deposerOffre(input: IDeposerOffreInput, identity: Identity): Promise<IMcpStatutPublication> {
   // Même contrôle que l'authorizationnMiddleware de POST /job/v1/offer : rôle de l'organisation,
   // de l'administrateur ou de la clé sandbox.
   if (!isAuthorizedUser(DEPOT_OFFRE_HABILITATION, identity.user, { users: [] }, identity.organisation, identity.apiKeyEnv)) {
-    const { anchor } = accesHabilitationsSectionOpenapi
-    throw new McpForbiddenError(
-      `Cette clé d'API n'a pas l'habilitation ${DEPOT_OFFRE_HABILITATION}, requise pour déposer une offre. Pour la demander, écrire à ${CONTACT_EMAIL} (cf. ${config.publicUrl}/fr/documentation-technique#${anchor.fr}).`
-    )
+    throw new McpForbiddenError(getMessageDemandeHabilitationDepot())
   }
 
   const path = "/v3/jobs"

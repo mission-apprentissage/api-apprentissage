@@ -2,6 +2,7 @@ import { isBoom } from "@hapi/boom"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { captureException } from "@sentry/node"
+import { CONTACT_EMAIL } from "api-alternance-sdk/internal"
 import type { ObjectId } from "mongodb"
 import type { IIndicateurUsageMcpStatus } from "shared/models/indicateurs/usage_mcp.model"
 
@@ -90,6 +91,7 @@ export function getMcpInstructions(): string {
     "- Formations : rechercher_formations.",
     "- Chaque offre et chaque formation porte url_fiche : la candidature, la prise de contact ou de rendez-vous se font sur cette page. La transmettre à l'utilisateur ; ce serveur n'envoie aucune candidature.",
     "- Dépôt d'offre : deposer_offre, réservé aux clés d'API dont l'organisation a l'habilitation jobs:write et aux clés sandbox, qui écrivent sur l'environnement de recette. Le dépôt est asynchrone : l'offre est enregistrée, puis contrôlée et publiée par un traitement automatique. Dire à l'utilisateur qu'elle n'est pas encore en ligne, et suivre sa publication avec statut_depot_offre.",
+    `- Habilitation ${DEPOT_OFFRE_HABILITATION} : l'utilisateur la demande par e-mail à ${CONTACT_EMAIL}, en précisant son organisation et l'usage visé. Sans elle, deposer_offre répond avec la marche à suivre, à transmettre à l'utilisateur.`,
     `- Limites : ${MCP_PAGE_SIZE} résultats par page, ${MCP_RATE_LIMIT.max} requêtes par minute et par clé d'API.`,
     `- Documentation : ${config.publicUrl}/fr/documentation-technique`,
   ].join("\n")

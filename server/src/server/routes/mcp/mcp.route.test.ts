@@ -512,7 +512,14 @@ describe("deposer_offre", () => {
     offer: { title: "Boulanger", description: "Fabrication du pain et des viennoiseries dans notre atelier." },
   }
 
-  const messageSansHabilitation = `Cette clé d'API n'a pas l'habilitation jobs:write, requise pour déposer une offre. Pour la demander, écrire à ${CONTACT_EMAIL} (cf. ${config.publicUrl}/fr/documentation-technique#section/Acces-et-habilitations).`
+  // Parcours de la doc technique, section « Accès et habilitations » : chaque étape doit figurer dans le refus.
+  const messageSansHabilitation = [
+    "Cette clé d'API n'a pas l'habilitation jobs:write, requise pour déposer une offre.",
+    `Pour l'obtenir, l'utilisateur écrit à ${CONTACT_EMAIL}, objet « Demande d'habilitation pour le dépôt d'offres d'emploi en alternance », en précisant son organisation et l'usage visé. E-mail pré-rempli : mailto:${CONTACT_EMAIL}?subject=Demande%20d'habilitation%20pour%20le%20d%C3%A9p%C3%B4t%20d'offres%20d'emploi%20en%20alternance&body=Bonjour%2C%0A%0AJe%20souhaite%20obtenir%20une%20habilitation%20pour%20d%C3%A9poser%20des%20offres%20d'emploi%20en%20alternance%20sur%20la%20plateforme%20La%20bonne%20alternance.%0A%0AOrganisation%20%3A%0AUsage%20vis%C3%A9%20%3A`,
+    "L'habilitation est accordée à l'organisation : elle s'applique aussitôt à toutes ses clés production, sans en créer de nouvelle.",
+    `En attendant, une clé sandbox, créée sur ${config.publicUrl}/fr/compte/profil, permet de tester le dépôt sur l'environnement de test.`,
+    `Détails : ${config.publicUrl}/fr/documentation-technique#section/Acces-et-habilitations`,
+  ].join("\n")
 
   // Intercepteurs posés sur les deux upstreams : un refus doit tenir au contrôle d'habilitation, pas à l'absence de réponse.
   const ID_OFFRE = "6750a1b2c3d4e5f6a7b8c9d0"
@@ -738,6 +745,7 @@ describe("auto-description", () => {
       expect.soft(instructions, `outil ${outil} absent des instructions`).toContain(outil)
     }
     expect(instructions).toContain("asynchrone")
+    expect(instructions).toContain(`demande par e-mail à ${CONTACT_EMAIL}`)
   })
 })
 

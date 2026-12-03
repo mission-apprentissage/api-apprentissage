@@ -1,4 +1,4 @@
-import { gatewayTimeout, internal, isBoom } from "@hapi/boom"
+import { badGateway, gatewayTimeout, internal, isBoom } from "@hapi/boom"
 import { captureException } from "@sentry/node"
 import { createApiAlternanceToken, ORGANISATION_HABILITATIONS } from "api-alternance-sdk"
 import type { FastifyReply, FastifyRequest } from "fastify"
@@ -18,7 +18,7 @@ type ForwardApiRequestConfig = {
   timeoutMs?: number
 }
 
-type Identity = { user: IUser; organisation: IOrganisationInternal | null; apiKeyEnv: IApiKeyEnv }
+export type Identity = { user: IUser; organisation: IOrganisationInternal | null; apiKeyEnv: IApiKeyEnv }
 
 // Point unique de dérivation de l'identity de forward : toutes les routes forwardées sont en
 // auth "api-key", une api_key absente est un invariant cassé — on refuse plutôt que de retomber
@@ -145,7 +145,8 @@ async function fetchWithConnectRetry(url: string, requestInit: RequestInit): Pro
   }
 }
 
-async function getResponse(request: ForwardApiRequestConfig, identity: Identity): Promise<Response> {
+// `read` s'exécute avant l'arrêt du timer : ce qu'il lit du corps reste borné par timeoutMs.
+async function getResponse<T>(request: ForwardApiRequestConfig, identity: Identity, read: (response: Response) => Promise<T>): Promise<T> {
   const timeoutMs = request.timeoutMs ?? 10_000
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
@@ -172,7 +173,7 @@ async function getResponse(request: ForwardApiRequestConfig, identity: Identity)
       })
     }
 
-    return response
+    return await read(response)
   } catch (error) {
     // Les Boom levés dans le try (401 upstream) doivent ressortir tels quels, pas ré-emballés
     // en "unexpected error" — le 401 est le symptôme attendu d'un mauvais appairage de clés
@@ -193,7 +194,8 @@ async function getResponse(request: ForwardApiRequestConfig, identity: Identity)
 }
 
 export async function forwardApiRequest(request: ForwardApiRequestConfig, reply: FastifyReply, identity: Identity): Promise<FastifyReply> {
-  const response = await getResponse(request, identity)
+  // Le corps est relayé en flux après la réponse : le timeout ne couvre que l'attente des en-têtes.
+  const response = await getResponse(request, identity, async (r) => r)
 
   // We cannot pass directly the headers to the reply.headers
   // Indeed response headers includes conflictual headers like content-enconding
@@ -204,4 +206,21 @@ export async function forwardApiRequest(request: ForwardApiRequestConfig, reply:
   }
 
   return reply.status(response.status).headers(responseHeaders).send(response.body)
+}
+
+// Variante de forwardApiRequest pour les appelants qui transforment la réponse LBA au lieu de la
+// relayer : même authentification et même rejeu ; le timeout couvre aussi la lecture du corps.
+export async function fetchLbaJson(request: ForwardApiRequestConfig, identity: Identity): Promise<{ status: number; data: unknown }> {
+  const { status, text } = await getResponse(request, identity, async (response) => ({ status: response.status, text: await response.text() }))
+
+  try {
+    return { status, data: text === "" ? null : JSON.parse(text) }
+  } catch (error) {
+    throw withCause(badGateway("forwardApi.fetchLbaJson: réponse LBA non JSON", { request, status, apiKeyEnv: identity.apiKeyEnv }), error)
+  }
+}
+
+// Origine du site LBA servi par l'upstream de l'identité : les fiches publiques sont sur le même hôte que l'API.
+export function getLbaSiteUrl(identity: Identity): string {
+  return new URL(getLbaEndpoint(identity.apiKeyEnv)).origin
 }

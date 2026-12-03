@@ -61,6 +61,8 @@ fileignoreconfig:
   checksum: 0caa0a29b11f7ededdc9db66c429bb96e07675ba500e3b624e1f69e9f7b08028
 - filename: server/src/server/routes/formations/formations.route.test.ts
   checksum: cf58f5eb53c7bae8a7f5e050f46d8d5deb029e4776add912f0db279d542b5238
+- filename: server/src/server/routes/mcp/mcp.route.test.ts
+  checksum: c5e883e1c5d9f5cd17c0e798e5a722b52b9a5441ff9532cb43e73660fe02ccc0
 - filename: server/src/services/apis/unml/unml.test.ts
   checksum: 71b196ba42a795b8a649fb9a17ac356cd719bfc9c254d4859a8aab22b05b03e5
 - filename: server/src/services/security/authenticationService.test.ts

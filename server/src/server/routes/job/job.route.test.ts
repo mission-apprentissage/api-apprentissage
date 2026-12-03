@@ -12,6 +12,7 @@ import config from "@/config.js"
 import type { Server } from "@/server/server.js"
 import createServer from "@/server/server.js"
 import { getDbCollection } from "@/services/mongodb/mongodbService.js"
+import { JOB_OFFER_WRITE_RATE_LIMIT } from "@/services/security/rateLimits.js"
 
 useMongo()
 
@@ -370,6 +371,7 @@ describe("POST /job/v1/offer", () => {
     expect.soft(response.statusCode).toBe(200)
     const result = response.json()
     expect(result).toEqual({ id: "1" })
+    expect(response.headers["x-ratelimit-limit"]).toBe(String(JOB_OFFER_WRITE_RATE_LIMIT.max))
   })
 
   // La doc technique (section « Accès et habilitations ») promet qu'une habilitation accordée à
@@ -665,6 +667,7 @@ describe("PUT /job/v1/offer/:id", () => {
     await expectAuth()
     expect.soft(response.statusCode).toBe(204)
     expect(response.body).toEqual("")
+    expect(response.headers["x-ratelimit-limit"]).toBe(String(JOB_OFFER_WRITE_RATE_LIMIT.max))
   })
 })
 

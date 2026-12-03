@@ -4,6 +4,7 @@ import config from "@/config.js"
 import type { Server } from "@/server/server.js"
 import { buildForwardIdentity, forwardApiRequest } from "@/services/forward/forwardApi.service.js"
 import { getUserFromRequest } from "@/services/security/authenticationService.js"
+import { JOB_OFFER_WRITE_RATE_LIMIT } from "@/services/security/rateLimits.js"
 
 export const jobRoutes = ({ server }: { server: Server }) => {
   server.get(
@@ -34,7 +35,7 @@ export const jobRoutes = ({ server }: { server: Server }) => {
     {
       schema: zRoutes.post["/job/v1/offer"],
       onRequest: [server.auth(zRoutes.post["/job/v1/offer"])],
-      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      config: { rateLimit: JOB_OFFER_WRITE_RATE_LIMIT },
     },
     async (request, response) => {
       const user = getUserFromRequest(request, zRoutes.post["/job/v1/offer"])
@@ -85,7 +86,7 @@ export const jobRoutes = ({ server }: { server: Server }) => {
     {
       schema: zRoutes.put["/job/v1/offer/:id"],
       onRequest: [server.auth(zRoutes.put["/job/v1/offer/:id"])],
-      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      config: { rateLimit: JOB_OFFER_WRITE_RATE_LIMIT },
     },
     async (request, response) => {
       const user = getUserFromRequest(request, zRoutes.put["/job/v1/offer/:id"])

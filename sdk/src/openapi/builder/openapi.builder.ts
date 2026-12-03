@@ -17,6 +17,9 @@ import { addOperationDoc, addSchemaDoc, getTextOpenAPI } from "../utils/zodWithO
 
 type RegistryMeta = { id?: string | undefined; openapi?: Partial<SchemaObject> }
 
+// Recopié de la route MCP du serveur, que le SDK ne peut pas importer : mcp.documentation.test.ts vérifie l'égalité.
+export const MCP_DOC_RATE_LIMIT = { max: 60, depotMax: 30 } as const
+
 function getTitle(lang: "en" | "fr" | null): string {
   switch (lang) {
     case "fr":
@@ -141,7 +144,42 @@ Lorsque votre quota est atteint, l'API renvoie un code **HTTP 429 — Too Many R
 
 - Surveillez les headers \`x-ratelimit-remaining\` pour anticiper l'atteinte des limites.
 - Implémentez un mécanisme de retry avec backoff exponentiel respectant le \`retry-after\`.
-- Si vos volumes nécessitent des limites supérieures, contactez [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`
+- Si vos volumes nécessitent des limites supérieures, contactez [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
+
+# Serveur MCP
+
+Les offres d'emploi et les formations en alternance sont aussi accessibles depuis un assistant conversationnel ou un éditeur de code compatible avec le protocole [MCP](https://modelcontextprotocol.io) (Model Context Protocol), à l'adresse \`${siteUrl}/api/mcp\` (transport Streamable HTTP).
+
+Le serveur MCP utilise votre clé d'API, dans le même header \`Authorization: Bearer <votre clé d'API>\`, avec les mêmes environnements et les mêmes habilitations : le dépôt d'offre exige l'habilitation \`jobs:write\`. Les outils disponibles et leur mode d'emploi sont transmis au client à la connexion. Quota : ${MCP_DOC_RATE_LIMIT.max} requêtes par minute et par clé, dont ${MCP_DOC_RATE_LIMIT.depotMax} dépôts d'offre.
+
+## Claude Code
+
+\`\`\`bash
+claude mcp add --transport http api-apprentissage ${siteUrl}/api/mcp --header "Authorization: Bearer <votre clé d'API>"
+\`\`\`
+
+## Clients configurés par fichier JSON
+
+Claude Code (\`.mcp.json\`), VS Code (\`.mcp.json\`) et la plupart des clients acceptent cette configuration. La clé est lue dans une variable d'environnement, à ne jamais versionner :
+
+\`\`\`json
+{
+  "mcpServers": {
+    "api-apprentissage": {
+      "type": "http",
+      "url": "${siteUrl}/api/mcp",
+      "headers": { "Authorization": "Bearer \${API_APPRENTISSAGE_KEY}" }
+    }
+  }
+}
+\`\`\`
+
+Gemini CLI attend \`httpUrl\` à la place de \`type\` et \`url\`.
+
+## Assistants en ligne
+
+- **Claude** (claude.ai, Claude Desktop) : ajoutez un connecteur personnalisé avec l'adresse du serveur, choisissez une connexion sans authentification et renseignez le header \`Authorization\` avec la valeur \`Bearer <votre clé d'API>\`. Cette option est en bêta chez Anthropic et n'est pas ouverte à toutes les organisations.
+- **Le Chat** (Mistral) : un administrateur de l'espace ajoute un connecteur MCP personnalisé avec l'adresse du serveur et l'authentification par jeton Bearer.`
     case "en":
       return `# Authentication
 
@@ -205,7 +243,42 @@ Once your quota is reached, the API responds with **HTTP 429 — Too Many Reques
 
 - Monitor \`x-ratelimit-remaining\` to anticipate hitting the limits.
 - Implement retries with exponential backoff that honor \`retry-after\`.
-- If your volume requires higher limits, contact [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`
+- If your volume requires higher limits, contact [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
+
+# MCP server
+
+Job offers and work-study trainings are also available from an AI assistant or code editor supporting the [MCP](https://modelcontextprotocol.io) (Model Context Protocol), at \`${siteUrl}/api/mcp\` (Streamable HTTP transport).
+
+The MCP server uses your API key, in the same \`Authorization: Bearer <your API key>\` header, with the same environments and habilitations: posting a job offer requires the \`jobs:write\` habilitation. The available tools and how to use them are sent to the client on connection. Quota: ${MCP_DOC_RATE_LIMIT.max} requests per minute per key, including ${MCP_DOC_RATE_LIMIT.depotMax} job postings.
+
+## Claude Code
+
+\`\`\`bash
+claude mcp add --transport http api-apprentissage ${siteUrl}/api/mcp --header "Authorization: Bearer <your API key>"
+\`\`\`
+
+## Clients configured with a JSON file
+
+Claude Code (\`.mcp.json\`), VS Code (\`.mcp.json\`) and most clients accept this configuration. The key is read from an environment variable and must never be committed:
+
+\`\`\`json
+{
+  "mcpServers": {
+    "api-apprentissage": {
+      "type": "http",
+      "url": "${siteUrl}/api/mcp",
+      "headers": { "Authorization": "Bearer \${API_APPRENTISSAGE_KEY}" }
+    }
+  }
+}
+\`\`\`
+
+Gemini CLI expects \`httpUrl\` instead of \`type\` and \`url\`.
+
+## Online assistants
+
+- **Claude** (claude.ai, Claude Desktop): add a custom connector with the server address, choose a connection without sign-in and set the \`Authorization\` header to \`Bearer <your API key>\`. This option is in beta at Anthropic and not open to every organisation.
+- **Le Chat** (Mistral): a workspace administrator adds a custom MCP connector with the server address and Bearer token authentication.`
     default:
       return ""
   }

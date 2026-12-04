@@ -1,0 +1,7 @@
+{# Preuve de domaine du registre MCP officiel, cf. mcp.registry.ts. Absente tant que la variable n'est pas définie. #}
+{% if MCP_REGISTRY_AUTH is defined %}
+location = /.well-known/mcp-registry-auth {
+    default_type text/plain;
+    return 200 "{{ MCP_REGISTRY_AUTH }}\n";
+}
+{% endif %}

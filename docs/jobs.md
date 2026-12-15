@@ -495,7 +495,18 @@ Le job vérifie que le fichier est bien un `.xlsx` (signature ZIP) avant de l'en
 
 #### Pré-requis
 
-Les variables `S3_ENDPOINT`, `S3_ACCESS_KEY_ID` et `S3_SECRET_ACCESS_KEY` doivent être renseignées ; le bucket vaut `dares-files` par défaut et se surcharge avec `DARES_S3_BUCKET`. En local, `docker compose up` démarre un MinIO (console `http://localhost:9101`, `minioadmin` / `minioadmin`) et crée le bucket `dares-files`.
+Les variables `S3_ENDPOINT`, `S3_ACCESS_KEY_ID` et `S3_SECRET_ACCESS_KEY` doivent être renseignées ; le bucket vaut `dares-files` par défaut et se surcharge avec `DARES_S3_BUCKET`.
+
+En local, `docker compose up` démarre un serveur S3 ([S3Mock](https://github.com/adobe/S3Mock)) sur `http://localhost:9100` et y crée le bucket `dares-files`. Il n'y a pas d'authentification : n'importe quelles clés conviennent, et `S3_FORCE_PATH_STYLE` doit valoir `true`.
+
+```
+S3_ENDPOINT=http://localhost:9100
+S3_ACCESS_KEY_ID=test
+S3_SECRET_ACCESS_KEY=test
+S3_FORCE_PATH_STYLE=true
+```
+
+Les objets ne survivent pas à un redémarrage du conteneur : il suffit de rejouer le dépôt.
 
 ---
 

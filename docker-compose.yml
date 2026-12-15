@@ -25,36 +25,27 @@ services:
     volumes:
       - tpml_smtp_data:/data
 
-  # Bucket local, pour jouer `yarn cli source:upload` et l'import DARES sans toucher au
-  # bucket partagé. Console web sur http://localhost:9101 (minioadmin / minioadmin).
+  # Serveur S3 local, pour jouer `yarn cli source:upload` et l'import DARES sans toucher au
+  # bucket partagé. S3Mock plutôt que MinIO : les images minio/minio et minio/mc répondent
+  # « access denied » au téléchargement, sur Docker Hub comme sur quay.io.
+  # Aucune authentification : n'importe quelles clés d'accès conviennent. Les objets vivent
+  # dans un répertoire temporaire du conteneur, donc un redémarrage repart d'un bucket vide :
+  # il suffit de rejouer le dépôt.
   s3:
-    image: minio/minio:latest
+    image: adobe/s3mock:latest
     restart: unless-stopped
-    command: server /data --console-address ":9101"
     ports:
-      - "127.0.0.1:9100:9000"
-      - "127.0.0.1:9101:9101"
-    environment:
-      - MINIO_ROOT_USER=minioadmin
-      - MINIO_ROOT_PASSWORD=minioadmin
-    volumes:
-      - tpml_s3_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
+      - "127.0.0.1:9100:9090"
 
+  # S3Mock ne crée aucun bucket au démarrage : on le crée par une simple requête HTTP.
   s3-init:
-    image: minio/mc:latest
+    image: curlimages/curl:latest
     depends_on:
-      s3:
-        condition: service_healthy
+      - s3
     entrypoint:
       - sh
       - -c
-      - mc alias set local http://s3:9000 minioadmin minioadmin && mc mb --ignore-existing local/dares-files
+      - until curl -sf -o /dev/null http://s3:9090/; do sleep 1; done; curl -sf -X PUT http://s3:9090/dares-files
 
 volumes:
   tpml_mongodb_data:
@@ -63,6 +54,3 @@ volumes:
   tpml_smtp_data:
     driver: local
     name: tpml_smtp_data
-  tpml_s3_data:
-    driver: local
-    name: tpml_s3_data

@@ -45,7 +45,7 @@ export async function uploadManualSource({ source, file }: IUploadManualSourceOp
   }
 
   if (!isS3Configured()) {
-    throw internal("import.manual_source: le bucket n'est pas configuré (S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)")
+    throw internal("import.manual_source: le bucket n'est pas configuré (S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)")
   }
 
   const filePath = isAbsolute(file) ? file : resolve(process.cwd(), file)

@@ -1,6 +1,5 @@
 import { DateTime } from "luxon"
 
-import config from "@/config.js"
 import parentLogger from "@/services/logger.js"
 import { sendSlackAlert } from "@/services/slack/slack.service.js"
 import type { IManualSourceName } from "./manual.sources.js"
@@ -79,6 +78,5 @@ export async function alertOnStaleManualSource({ source, lastModified, now }: { 
     title: `Source ${source} périmée depuis plus de ${STALE_SOURCE_AFTER_DAYS} jours`,
     text: buildAlertText(source, lastModified, now),
     level: "alert",
-    mention: config.slack.mention,
   })
 }

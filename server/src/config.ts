@@ -1,5 +1,16 @@
 import env from "env-var"
 
+/**
+ * Variable facultative : une clé absente et une clé présente mais vide doivent se valoir.
+ * Les gabarits Ansible écrivent `MA_CLE=` tant que la valeur n'est pas renseignée dans le
+ * vault, et `env-var` rend alors la chaîne vide plutôt que `undefined`.
+ */
+function optionalString(name: string): string | null {
+  const value = env.get(name).asString()
+
+  return value === undefined || value.trim() === "" ? null : value
+}
+
 const publicUrl = env.get("PUBLIC_URL").required().asString()
 const environement = env.get("ENV").required().asEnum(["local", "recette", "production", "preview", "test"])
 
@@ -57,20 +68,20 @@ const config = {
   // optionnel : sans configuration, les imports concernés se contentent de ne rien faire
   // plutôt que d'empêcher le démarrage de l'application.
   s3: {
-    endpoint: env.get("S3_ENDPOINT").asString() ?? null,
+    endpoint: optionalString("S3_ENDPOINT"),
     region: env.get("S3_REGION").default("gra").asString(),
-    bucket: env.get("S3_BUCKET").asString() ?? null,
-    accessKeyId: env.get("S3_ACCESS_KEY_ID").asString() ?? null,
-    secretAccessKey: env.get("S3_SECRET_ACCESS_KEY").asString() ?? null,
+    // Le nom du bucket n'est pas un secret et ne bouge pas : une valeur par défaut évite
+    // d'avoir à la renseigner dans chaque environnement.
+    bucket: env.get("DARES_S3_BUCKET").default("dares-files").asString(),
+    accessKeyId: optionalString("S3_ACCESS_KEY_ID"),
+    secretAccessKey: optionalString("S3_SECRET_ACCESS_KEY"),
     // Les implémentations auto-hébergées (MinIO en local) n'acceptent pas le virtual-hosted style
     forcePathStyle: env.get("S3_FORCE_PATH_STYLE").default("false").asBool(),
   },
   slack: {
-    // Webhook entrant utilisé pour les alertes d'exploitation (même canal que les workflows CI).
+    // Webhook entrant utilisé pour les alertes d'exploitation émises par les jobs.
     // Optionnel : sans webhook, les alertes sont seulement journalisées.
-    webhookUrl: env.get("SLACK_WEBHOOK_ALERT").asString() ?? null,
-    // Groupe à mentionner dans les alertes, ou `!channel`. Vide = pas de mention.
-    mention: env.get("SLACK_ALERT_MENTION").asString() ?? null,
+    webhookUrl: optionalString("LBA_JOB_SLACK_WEBHOOK"),
   },
   disable_processors: env.get("DISABLE_PROCESSORS").default("false").asBool(),
   // Recette pré-prod interne : refuse les nouveaux comptes (les comptes existants restent valides)

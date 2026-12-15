@@ -8,7 +8,6 @@ import type { IImportMetaDares } from "shared/models/import.meta.model"
 import type { ISourceDaresCcn, ISourceDaresCcnData } from "shared/models/source/dares/source.dares.ccn.model"
 import { zSourceDaresConventionCollectionData } from "shared/models/source/dares/source.dares.ccn.model"
 
-import config from "@/config.js"
 import { withCause } from "@/services/errors/withCause.js"
 import type { ExcelParsedRow, ExcelParseSpec } from "@/services/excel/excel.parser.js"
 import { parseExcelFileStream } from "@/services/excel/excel.parser.js"
@@ -250,7 +249,6 @@ export async function alertOnRejectedDiff(diff: IDaresCcnDiff, now: Date): Promi
       "Si l'écart est légitime : `yarn cli import:dares_ccn --force`.",
     ].join("\n"),
     level: "alert",
-    mention: config.slack.mention,
   })
 }
 

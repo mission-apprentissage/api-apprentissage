@@ -11,34 +11,25 @@ export type ISlackAlert = {
   /** Corps du message, au format markdown Slack (`*gras*`, `<url|libellé>`). */
   text: string
   level?: "alert" | "info"
-  /** `!channel`, ou l'identifiant d'un groupe Slack. Vide = pas de mention. */
-  mention?: string | null
 }
 
 export function isSlackConfigured(): boolean {
   return config.slack.webhookUrl !== null
 }
 
-function formatMention(mention: string): string {
-  // Un groupe Slack se mentionne <!subteam^ID>, les alias globaux <!channel>
-  return mention.startsWith("!") ? `<${mention}>` : `<!subteam^${mention}>`
-}
-
 /**
  * Publie un message sur le webhook entrant Slack.
  *
- * L'envoi est "best effort" : une alerte qui n'part pas ne doit pas faire échouer le
+ * L'envoi est "best effort" : une alerte qui ne part pas ne doit pas faire échouer le
  * traitement qui l'a déclenchée. L'erreur est journalisée et remontée à Sentry.
  */
-export async function sendSlackAlert({ title, text, level = "alert", mention = null }: ISlackAlert): Promise<boolean> {
+export async function sendSlackAlert({ title, text, level = "alert" }: ISlackAlert): Promise<boolean> {
   const webhookUrl = config.slack.webhookUrl
 
   if (webhookUrl === null) {
     logger.warn({ title }, "slack: webhook non configuré, alerte non envoyée")
     return false
   }
-
-  const body = mention === null ? text : `${text}\n${formatMention(mention)}`
 
   try {
     await axios.post(
@@ -48,7 +39,7 @@ export async function sendSlackAlert({ title, text, level = "alert", mention = n
           {
             fallback: title,
             pretext: title,
-            text: body,
+            text,
             color: level === "alert" ? "warning" : "good",
             mrkdwn_in: ["text"],
           },

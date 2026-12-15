@@ -54,7 +54,7 @@ services:
     entrypoint:
       - sh
       - -c
-      - mc alias set local http://s3:9000 minioadmin minioadmin && mc mb --ignore-existing local/api-apprentissage
+      - mc alias set local http://s3:9000 minioadmin minioadmin && mc mb --ignore-existing local/dares-files
 
 volumes:
   tpml_mongodb_data:

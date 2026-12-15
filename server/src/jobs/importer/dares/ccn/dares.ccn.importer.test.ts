@@ -19,7 +19,7 @@ const { isS3Configured, headS3Object, getS3ObjectStream } = vi.hoisted(() => ({
 
 vi.mock("@/services/s3/s3.service.js", () => ({ isS3Configured, headS3Object, getS3ObjectStream }))
 
-type SlackAlertArg = { title: string; text: string; level?: string; mention?: string | null }
+type SlackAlertArg = { title: string; text: string; level?: string }
 
 const sendSlackAlert = vi.hoisted(() => vi.fn(async (_alert: SlackAlertArg) => true))
 vi.mock("@/services/slack/slack.service.js", () => ({ isSlackConfigured: () => true, sendSlackAlert }))

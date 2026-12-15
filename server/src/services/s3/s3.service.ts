@@ -28,7 +28,7 @@ let client: S3Client | null = null
 function readS3Config(): S3Config | null {
   const { endpoint, bucket, accessKeyId, secretAccessKey, region, forcePathStyle } = config.s3
 
-  if (endpoint === null || bucket === null || accessKeyId === null || secretAccessKey === null) {
+  if (endpoint === null || accessKeyId === null || secretAccessKey === null) {
     return null
   }
 
@@ -43,7 +43,7 @@ function requireS3Config(): S3Config {
   const s3Config = readS3Config()
 
   if (s3Config === null) {
-    throw internal("s3: configuration manquante (S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)")
+    throw internal("s3: configuration manquante (S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)")
   }
 
   return s3Config

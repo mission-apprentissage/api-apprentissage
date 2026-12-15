@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { alertOnStaleManualSource, getStaleDays, isSourceStale, isWeeklyAlertDay, STALE_SOURCE_AFTER_DAYS } from "./manual.source.alert.js"
 
-type SlackAlertArg = { title: string; text: string; level?: string; mention?: string | null }
+type SlackAlertArg = { title: string; text: string; level?: string }
 
 const sendSlackAlert = vi.hoisted(() => vi.fn(async (_alert: SlackAlertArg) => true))
 

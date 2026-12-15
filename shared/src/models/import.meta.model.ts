@@ -57,7 +57,10 @@ export const zImportMetaDares = z.object({
   status: z.enum(["pending", "done", "failed"]),
   resource: z.object({
     title: z.string(),
-    url: z.string().check(z.url()),
+    // Clé de l'objet sur le bucket : les fichiers DARES ne sont plus téléchargeables
+    // automatiquement, ils y sont déposés à la main (cf. manual.sources.ts)
+    key: z.string(),
+    // `LastModified` de l'objet, qui sert à décider s'il y a quelque chose de neuf à importer
     date: z.date(),
   }),
 })

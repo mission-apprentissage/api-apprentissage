@@ -52,6 +52,26 @@ const config = {
       pass: env.get("SMTP_AUTH_PASS").required().asString(),
     },
   },
+  // Bucket objet où sont déposés les fichiers sources qu'on ne peut plus récupérer
+  // automatiquement (cf. DARES, bloquée derrière une protection anti-bot). Volontairement
+  // optionnel : sans configuration, les imports concernés se contentent de ne rien faire
+  // plutôt que d'empêcher le démarrage de l'application.
+  s3: {
+    endpoint: env.get("S3_ENDPOINT").asString() ?? null,
+    region: env.get("S3_REGION").default("gra").asString(),
+    bucket: env.get("S3_BUCKET").asString() ?? null,
+    accessKeyId: env.get("S3_ACCESS_KEY_ID").asString() ?? null,
+    secretAccessKey: env.get("S3_SECRET_ACCESS_KEY").asString() ?? null,
+    // Les implémentations auto-hébergées (MinIO en local) n'acceptent pas le virtual-hosted style
+    forcePathStyle: env.get("S3_FORCE_PATH_STYLE").default("false").asBool(),
+  },
+  slack: {
+    // Webhook entrant utilisé pour les alertes d'exploitation (même canal que les workflows CI).
+    // Optionnel : sans webhook, les alertes sont seulement journalisées.
+    webhookUrl: env.get("SLACK_WEBHOOK_ALERT").asString() ?? null,
+    // Groupe à mentionner dans les alertes, ou `!channel`. Vide = pas de mention.
+    mention: env.get("SLACK_ALERT_MENTION").asString() ?? null,
+  },
   disable_processors: env.get("DISABLE_PROCESSORS").default("false").asBool(),
   // Recette pré-prod interne : refuse les nouveaux comptes (les comptes existants restent valides)
   signup_disabled: env.get("SIGNUP_DISABLED").default("false").asBool(),

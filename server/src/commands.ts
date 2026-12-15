@@ -14,6 +14,7 @@ import { modelDescriptors } from "shared/models/models"
 import { zApiKeyEnv } from "shared/models/user.model"
 
 import config from "./config.js"
+import { manualSourceNames } from "./jobs/importer/manual_sources/manual.sources.js"
 import createServer from "./server/server.js"
 import { checkForwardSandboxConfig, createAuthToken } from "./services/forward/forwardApi.service.js"
 import logger from "./services/logger.js"
@@ -199,6 +200,21 @@ program.command("import:catalogue").option("-q, --queued", "Run job asynchronous
 program.command("import:referentiel").option("-q, --queued", "Run job asynchronously", false).action(createJobAction("import:referentiel"))
 program.command("import:bcn").option("-q, --queued", "Run job asynchronously", false).action(createJobAction("import:bcn"))
 program.command("import:france_competence").option("-q, --queued", "Run job asynchronously", false).action(createJobAction("import:france_competence"))
+
+program
+  .command("import:dares_ccn")
+  .description("Importe le fichier de suivi historique des conventions collectives déposé sur le bucket")
+  .option("--force", "Importe même si le fichier n'est pas plus récent ou s'écarte de plus de 10% de la version courante", false)
+  .option("-q, --queued", "Run job asynchronously", false)
+  .action(createJobAction("import:dares_ccn"))
+
+program
+  .command("source:upload")
+  .description(`Dépose un fichier source sur le bucket sous son nom générique (${manualSourceNames.join(", ")})`)
+  .requiredOption("-s, --source <string>", `Source à alimenter : ${manualSourceNames.join(", ")}`)
+  .requiredOption("-f, --file <string>", "Chemin du fichier .xlsx à déposer")
+  .option("-q, --queued", "Run job asynchronously", false)
+  .action(createJobAction("source:upload"))
 
 program
   .command("job:run")

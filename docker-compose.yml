@@ -25,6 +25,37 @@ services:
     volumes:
       - tpml_smtp_data:/data
 
+  # Bucket local, pour jouer `yarn cli source:upload` et l'import DARES sans toucher au
+  # bucket partagé. Console web sur http://localhost:9101 (minioadmin / minioadmin).
+  s3:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9101"
+    ports:
+      - "127.0.0.1:9100:9000"
+      - "127.0.0.1:9101:9101"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    volumes:
+      - tpml_s3_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  s3-init:
+    image: minio/mc:latest
+    depends_on:
+      s3:
+        condition: service_healthy
+    entrypoint:
+      - sh
+      - -c
+      - mc alias set local http://s3:9000 minioadmin minioadmin && mc mb --ignore-existing local/api-apprentissage
+
 volumes:
   tpml_mongodb_data:
     driver: local
@@ -32,3 +63,6 @@ volumes:
   tpml_smtp_data:
     driver: local
     name: tpml_smtp_data
+  tpml_s3_data:
+    driver: local
+    name: tpml_s3_data

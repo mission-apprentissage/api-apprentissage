@@ -14,6 +14,7 @@ Ce document décrit tous les jobs d'import et de traitement de données de l'API
 - [import:communes](#importcommunes) - Import des communes françaises
 - [import:mission_locale](#importmission_locale) - Import des missions locales
 - [import:kali_ccn](#importkali_ccn) - Import des conventions collectives (KALI)
+- [source:upload](#sourceupload) - Dépôt manuel d'un fichier source sur le bucket
 - [import:dares_ccn](#importdares_ccn) - Import des conventions collectives (DARES)
 - [import:dares_cape_idcc](#importdares_cape_idcc) - Import des correspondances APE/IDCC
 - [import:npec](#importnpec) - Import des niveaux de prise en charge
@@ -469,19 +470,48 @@ Importe les conventions collectives nationales depuis la base KALI via data.gouv
 
 ---
 
+### source:upload
+
+#### Description
+
+Dépose un fichier source sur le bucket S3, sous un nom générique, pour les sources qu'on ne sait plus récupérer automatiquement. Job manuel, joué en local.
+
+Les deux fichiers DARES sont publiés derrière une protection anti-bot (F5 / TSPD) qui exige l'exécution d'un défi JavaScript : le serveur ne sait plus les télécharger. Ils sont donc récupérés à la main depuis un navigateur, puis déposés sur le bucket, d'où les imports les relisent.
+
+#### Sources gérées
+
+| Source           | Clé sur le bucket                | Page de publication                                                                       |
+| ---------------- | -------------------------------- | ----------------------------------------------------------------------------------------- |
+| `dares_ccn`      | `sources/dares/ccn/latest.xlsx`      | `https://travail-emploi.gouv.fr/conventions-collectives-nomenclatures`                     |
+| `dares_ape_idcc` | `sources/dares/ape-idcc/latest.xlsx` | `https://dares.travail-emploi.gouv.fr/donnees/les-portraits-statistiques-de-branches-professionnelles` |
+
+#### Utilisation
+
+```bash
+yarn cli source:upload --source dares_ccn --file ~/Téléchargements/Dares_Suivi_Historique_convention_collective_2026.xlsx
+```
+
+Le job vérifie que le fichier est bien un `.xlsx` (signature ZIP) avant de l'envoyer : une page d'erreur HTML enregistrée par erreur est refusée.
+
+#### Pré-requis
+
+Les variables `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` et `S3_SECRET_ACCESS_KEY` doivent être renseignées. En local, `docker compose up` démarre un MinIO (console `http://localhost:9101`, `minioadmin` / `minioadmin`) et crée le bucket `api-apprentissage`.
+
+---
+
 ### import:dares_ccn
 
 #### Description
 
-Importe la liste des conventions collectives et leurs codes IDCC depuis le site du Ministère du Travail (DARES).
+Importe le fichier de suivi historique des conventions collectives (codes IDCC) déposé sur le bucket par [source:upload](#sourceupload).
 
 #### Source de données
 
-| Propriété  | Valeur                                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Source** | DARES - Ministère du Travail                                                                                          |
-| **URL**    | `https://travail-emploi.gouv.fr/dialogue-social/negociation-collective/article/conventions-collectives-nomenclatures` |
-| **Format** | Excel (.xlsx) téléchargé via scraping                                                                                 |
+| Propriété  | Valeur                                                                  |
+| ---------- | ----------------------------------------------------------------------- |
+| **Source** | DARES — Ministère du Travail, déposée à la main sur le bucket           |
+| **Clé**    | `sources/dares/ccn/latest.xlsx`                                          |
+| **Format** | Excel (.xlsx), onglets « Conventions de branche » et « Accords et statuts » |
 
 #### Collection de destination
 
@@ -491,16 +521,22 @@ Importe la liste des conventions collectives et leurs codes IDCC depuis le site 
 
 #### Étapes du job
 
-1. **Scraping** : Récupération de l'URL du fichier Excel sur la page du Ministère
-2. **Vérification** : Comparaison avec les imports précédents (URL et date)
-3. **Téléchargement** : Téléchargement du fichier Excel
-4. **Parsing** : Extraction des colonnes IDCC et TITRE depuis la feuille "Liste IDCC-Publication"
-5. **Insertion** : Insertion par lots de 500
-6. **Mise à jour** : Mise à jour du statut dans `import.meta`
+1. **Vérification du dépôt** : lecture des métadonnées de l'objet sur le bucket
+2. **Alerte de péremption** : si le fichier a plus de 90 jours (ou s'il est absent), une alerte Slack part, le lundi uniquement, avec la marche à suivre
+3. **Fraîcheur** : le fichier n'est importé que s'il est plus récent que celui du dernier import réussi
+4. **Parsing** : lecture des deux onglets de données
+5. **Garde-fou** : l'import est refusé si plus de 10 % des entrées diffèrent de la version courante ; la base reste intacte et une alerte Slack part (le lundi)
+6. **Insertion** puis suppression de la version précédente, et mise à jour du statut dans `import.meta`
+
+#### Options
+
+| Option    | Effet                                                                       |
+| --------- | --------------------------------------------------------------------------- |
+| `--force` | Importe même si le fichier n'est pas plus récent ou s'écarte de plus de 10 % |
 
 #### Pré-requis
 
-**Aucun** - Ce job peut s'exécuter de manière indépendante.
+Un fichier déposé sur le bucket. Sans bucket configuré ou sans fichier, le job ne fait rien.
 
 #### Planification
 
@@ -513,17 +549,17 @@ Importe la liste des conventions collectives et leurs codes IDCC depuis le site 
 
 #### Description
 
-Importe la table de correspondance entre les codes APE (activité économique) et les codes IDCC (conventions collectives) depuis le site DARES.
+Importe la table de correspondance entre les codes APE (activité économique) et les codes IDCC (conventions collectives), déposée sur le bucket par [source:upload](#sourceupload).
 
 > **Note** : Ce job est actuellement **désactivé** dans la configuration des crons.
 
 #### Source de données
 
-| Propriété  | Valeur                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| **Source** | DARES - Ministère du Travail                                                                           |
-| **URL**    | `https://dares.travail-emploi.gouv.fr/donnees/les-portraits-statistiques-de-branches-professionnelles` |
-| **Format** | Excel (.xlsx) téléchargé via scraping                                                                  |
+| Propriété  | Valeur                                                        |
+| ---------- | ------------------------------------------------------------- |
+| **Source** | DARES — Ministère du Travail, déposée à la main sur le bucket |
+| **Clé**    | `sources/dares/ape-idcc/latest.xlsx`                           |
+| **Format** | Excel (.xlsx)                                                  |
 
 #### Collection de destination
 
@@ -533,14 +569,14 @@ Importe la table de correspondance entre les codes APE (activité économique) e
 
 #### Étapes du job
 
-1. **Scraping** : Recherche du lien de téléchargement sur la page DARES
-2. **Téléchargement** : Récupération du fichier Excel
-3. **Parsing** : Extraction des colonnes (APE, intitulé, effectif, IDCC, titre, pourcentage)
-4. **Insertion** : Insertion par lots de 500
+1. **Vérification du dépôt** : lecture des métadonnées de l'objet sur le bucket
+2. **Fraîcheur** : le fichier n'est importé que s'il est plus récent que celui du dernier import réussi
+3. **Parsing** : extraction des colonnes (APE, intitulé, effectif, IDCC, titre, pourcentage)
+4. **Insertion** par lots de 500
 
 #### Pré-requis
 
-**Aucun** - Ce job peut s'exécuter de manière indépendante.
+Un fichier déposé sur le bucket.
 
 #### Planification
 

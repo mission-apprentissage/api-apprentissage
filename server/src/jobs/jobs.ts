@@ -19,6 +19,7 @@ import { importRncpArchive, onImportRncpArchiveFailure, runRncpImporter } from "
 import { importers } from "./importer/importers.js"
 import { runKaliConventionCollectivesImporter } from "./importer/kali/kali.ccn.importer.js"
 import { runKitApprentissageImporter } from "./importer/kit/kitApprentissage.importer.js"
+import { uploadManualSource } from "./importer/manual_sources/manual.source.upload.js"
 import { runMissionLocaleImporter } from "./importer/mission_locale/mission_locale.importer.js"
 import { importNpecResource, onImportNpecResourceFailure, runNpecImporter } from "./importer/npec/npec.importer.js"
 import { importOrganismes } from "./importer/organisme/organisme.importer.js"
@@ -107,8 +108,17 @@ export async function setupJobProcessor() {
         resumable: true,
       },
       "import:dares_ccn": {
-        handler: async (_job, signal) => runDaresConventionCollectivesImporter(signal),
+        handler: async (job, signal) => {
+          const options = z.parse(z.nullish(z.object({ force: z.optional(z.boolean()) })), job.payload)
+          return runDaresConventionCollectivesImporter(signal, { force: options?.force ?? false })
+        },
         resumable: true,
+      },
+      "source:upload": {
+        handler: async (job) => {
+          const payload = z.parse(z.object({ source: z.string(), file: z.string() }), job.payload)
+          return uploadManualSource(payload)
+        },
       },
       "import:dares_cape_idcc": {
         handler: async (_job, signal) => runDaresApeIdccImporter(signal),

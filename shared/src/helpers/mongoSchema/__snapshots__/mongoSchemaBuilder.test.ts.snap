@@ -3999,16 +3999,16 @@ exports[`zodToMongoSchema > should convert import.meta schema 1`] = `
             "date": {
               "bsonType": "date",
             },
-            "title": {
+            "key": {
               "bsonType": "string",
             },
-            "url": {
+            "title": {
               "bsonType": "string",
             },
           },
           "required": [
             "title",
-            "url",
+            "key",
             "date",
           ],
         },
@@ -6171,16 +6171,84 @@ exports[`zodToMongoSchema > should convert source.dares.ccn schema 1`] = `
       "additionalProperties": false,
       "bsonType": "object",
       "properties": {
+        "actif": {
+          "bsonType": "bool",
+        },
+        "champ_application": {
+          "bsonType": [
+            "string",
+            "null",
+          ],
+        },
+        "cris": {
+          "bsonType": [
+            "string",
+            "null",
+          ],
+        },
+        "date_effet": {
+          "bsonType": [
+            "date",
+            "null",
+          ],
+        },
+        "date_fin": {
+          "bsonType": [
+            "date",
+            "null",
+          ],
+        },
+        "date_signature": {
+          "bsonType": [
+            "date",
+            "null",
+          ],
+        },
         "idcc": {
           "bsonType": "number",
         },
+        "nouvel_idcc": {
+          "bsonType": [
+            "number",
+            "null",
+          ],
+        },
+        "regime": {
+          "bsonType": [
+            "string",
+            "null",
+          ],
+        },
         "titre": {
           "bsonType": "string",
+        },
+        "titre_court": {
+          "bsonType": [
+            "string",
+            "null",
+          ],
+        },
+        "type": {
+          "bsonType": "string",
+          "enum": [
+            "branche",
+            "accord",
+          ],
         },
       },
       "required": [
         "idcc",
         "titre",
+        "type",
+        "regime",
+        "champ_application",
+        "actif",
+        "nouvel_idcc",
+        "cris",
+        "date_signature",
+        "date_effet",
+        "date_fin",
+        "titre_court",
       ],
     },
     "date_import": {

@@ -543,14 +543,17 @@ Importe le fichier de suivi historique des conventions collectives (codes IDCC) 
 2. **Alerte de péremption** : si le fichier a plus de 90 jours (ou s'il est absent), une alerte Slack part, le lundi uniquement, avec la marche à suivre
 3. **Fraîcheur** : le fichier n'est importé que s'il est plus récent que celui du dernier import réussi
 4. **Parsing** : lecture des deux onglets de données
-5. **Garde-fou** : l'import est refusé si plus de 10 % des entrées diffèrent de la version courante ; la base reste intacte et une alerte Slack part (le lundi)
+5. **Garde-fou** : l'import est refusé si plus de 20 % des entrées diffèrent de la version courante ; la base reste intacte et une alerte Slack part (le lundi)
 6. **Insertion** puis suppression de la version précédente, et mise à jour du statut dans `import.meta`
 
 #### Options
 
-| Option    | Effet                                                                       |
-| --------- | --------------------------------------------------------------------------- |
-| `--force` | Importe même si le fichier n'est pas plus récent ou s'écarte de plus de 10 % |
+| Option         | Effet                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `--force`      | Lève les deux garde-fous : importe même si le fichier n'est pas plus récent et quel que soit l'écart |
+| `--force-diff` | Accepte un écart supérieur à 20 %, sans lever le contrôle de fraîcheur                        |
+
+`--force-diff` répond au cas où la DARES refond réellement sa nomenclature : l'écart est légitime, mais on ne veut pas pour autant réimporter un fichier déjà traité à chaque passage du cron.
 
 #### Pré-requis
 

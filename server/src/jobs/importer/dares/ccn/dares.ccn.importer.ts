@@ -25,10 +25,10 @@ const SOURCE = "dares_ccn" as const
 /**
  * Écart maximal toléré entre le fichier déposé et la version en base, au-delà duquel
  * l'import est refusé. Les variations observées d'une publication à l'autre tiennent en
- * quelques lignes sur ~1 850 (moins de 1 %) : un écart de 10 % trahit un mauvais fichier,
- * pas une mise à jour.
+ * quelques lignes sur ~1 850 (moins de 1 %) : un écart de 20 % trahit un mauvais fichier,
+ * pas une mise à jour. Un écart légitime se force au cas par cas (`--force-diff`).
  */
-export const MAX_DIFF_RATIO = 0.1
+export const MAX_DIFF_RATIO = 0.2
 
 // Excel compte les jours depuis le 31/12/1899, avec le bug du 29/02/1900 : l'origine
 // effective est donc le 30/12/1899.
@@ -246,7 +246,7 @@ export async function alertOnRejectedDiff(diff: IDaresCcnDiff, now: Date): Promi
       "",
       "Soit le fichier déposé n'est pas le bon, soit la DARES a réellement refondu sa nomenclature.",
       `Vérifier le fichier « ${label} » sur <${origin}|la page de publication>, puis le redéposer.`,
-      "Si l'écart est légitime : `yarn cli import:dares_ccn --force`.",
+      "Si l'écart est légitime : `yarn cli import:dares_ccn --force-diff`.",
     ].join("\n"),
     level: "alert",
   })
@@ -256,8 +256,11 @@ export async function alertOnRejectedDiff(diff: IDaresCcnDiff, now: Date): Promi
  * `now` n'existe que pour les tests : l'alerte hebdomadaire dépend du jour de la semaine,
  * et figer l'horloge globalement perturbe la lecture du classeur en streaming.
  */
-export async function runDaresConventionCollectivesImporter(signal?: AbortSignal, options?: { force?: boolean; now?: Date }): Promise<IDaresCcnImportResult> {
+export async function runDaresConventionCollectivesImporter(signal?: AbortSignal, options?: { force?: boolean; forceDiff?: boolean; now?: Date }): Promise<IDaresCcnImportResult> {
   const force = options?.force ?? false
+  // `force` emporte les deux garde-fous ; `forceDiff` ne lève que le contrôle d'écart et
+  // laisse en place celui de fraîcheur, pour accepter une refonte sans réimporter en boucle.
+  const forceDiff = force || (options?.forceDiff ?? false)
   const now = options?.now ?? new Date()
   const { key, label } = manualSources[SOURCE]
 
@@ -305,7 +308,7 @@ export async function runDaresConventionCollectivesImporter(signal?: AbortSignal
     const rows = await parseDaresCcnFile(stream)
     const diff = computeDaresCcnDiff(await getCurrentRows(lastSuccess?.import_date ?? null), rows)
 
-    if (!force && diff.ratio >= MAX_DIFF_RATIO) {
+    if (!forceDiff && diff.ratio >= MAX_DIFF_RATIO) {
       logger.error({ diff }, "écart trop important avec la version courante, import refusé")
       await getDbCollection("import.meta").updateOne({ _id: importId }, { $set: { status: "failed" } })
       await alertOnRejectedDiff(diff, now)

@@ -109,8 +109,8 @@ export async function setupJobProcessor() {
       },
       "import:dares_ccn": {
         handler: async (job, signal) => {
-          const options = z.parse(z.nullish(z.object({ force: z.optional(z.boolean()) })), job.payload)
-          return runDaresConventionCollectivesImporter(signal, { force: options?.force ?? false })
+          const options = z.parse(z.nullish(z.object({ force: z.optional(z.boolean()), forceDiff: z.optional(z.boolean()) })), job.payload)
+          return runDaresConventionCollectivesImporter(signal, { force: options?.force ?? false, forceDiff: options?.forceDiff ?? false })
         },
         resumable: true,
       },

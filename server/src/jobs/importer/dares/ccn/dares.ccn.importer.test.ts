@@ -214,7 +214,7 @@ describe("runDaresConventionCollectivesImporter", () => {
     expect(await getDbCollection("import.meta").countDocuments({ type: "dares_ccn", status: "done" })).toBe(2)
   })
 
-  it("refuse un fichier qui s'écarte de plus de 10% de la version courante", async () => {
+  it("refuse un fichier qui s'écarte de plus de 20 % de la version courante", async () => {
     const current = Array.from({ length: 40 }, (_, i) => makeData({ idcc: 9000 + i }))
     await seedCurrentImport(current, {
       importDate: new Date("2026-11-01T09:00:00.000Z"),
@@ -238,6 +238,29 @@ describe("runDaresConventionCollectivesImporter", () => {
     // Lundi : l'alerte part
     expect(sendSlackAlert).toHaveBeenCalledTimes(1)
     expect(sendSlackAlert.mock.calls[0][0].title).toContain("refusé")
+  })
+
+  it("accepte l'écart avec forceDiff, sans lever le contrôle de fraîcheur", async () => {
+    const current = Array.from({ length: 40 }, (_, i) => makeData({ idcc: 9000 + i }))
+    await seedCurrentImport(current, {
+      importDate: new Date("2026-11-01T09:00:00.000Z"),
+      fileDate: new Date("2026-11-01T08:00:00.000Z"),
+    })
+
+    // Fichier inchangé : forcer l'écart ne doit pas suffire à le réimporter
+    headS3Object.mockResolvedValue({ key: KEY, last_modified: new Date("2026-11-01T08:00:00.000Z"), size: 1234 })
+
+    await expect(runDaresConventionCollectivesImporter(undefined, { forceDiff: true, now: LUNDI })).resolves.toEqual({ status: "skipped", reason: "not_newer" })
+    expect(await getDbCollection("source.dares.ccn").countDocuments({})).toBe(40)
+
+    // Fichier plus récent : l'écart est cette fois accepté
+    headS3Object.mockResolvedValue({ key: KEY, last_modified: new Date("2026-12-10T08:00:00.000Z"), size: 1234 })
+
+    const result = await runDaresConventionCollectivesImporter(undefined, { forceDiff: true, now: LUNDI })
+
+    expect(result).toMatchObject({ status: "imported", count: 15 })
+    expect(await getDbCollection("source.dares.ccn").countDocuments({})).toBe(15)
+    expect(sendSlackAlert).not.toHaveBeenCalled()
   })
 
   it("alerte le lundi quand le fichier déposé a plus de trois mois", async () => {
@@ -270,7 +293,8 @@ describe("alertOnRejectedDiff", () => {
 
     expect(title).toContain("refusé")
     expect(text).toContain("15 ajouts, 40 retraits, 0 modifications sur 40 entrées")
-    expect(text).toContain("yarn cli import:dares_ccn --force")
+    expect(text).toContain("yarn cli import:dares_ccn --force-diff")
+    expect(text).toContain(`au-delà du seuil de ${MAX_DIFF_RATIO * 100} %`)
   })
 
   it("ne répète pas l'alerte hors du lundi", async () => {

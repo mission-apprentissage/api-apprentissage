@@ -14,6 +14,7 @@ import { modelDescriptors } from "shared/models/models"
 import { zApiKeyEnv } from "shared/models/user.model"
 
 import config from "./config.js"
+import { MAX_DIFF_RATIO } from "./jobs/importer/dares/ccn/dares.ccn.importer.js"
 import { manualSourceNames } from "./jobs/importer/manual_sources/manual.sources.js"
 import createServer from "./server/server.js"
 import { checkForwardSandboxConfig, createAuthToken } from "./services/forward/forwardApi.service.js"
@@ -204,7 +205,8 @@ program.command("import:france_competence").option("-q, --queued", "Run job asyn
 program
   .command("import:dares_ccn")
   .description("Importe le fichier de suivi historique des conventions collectives déposé sur le bucket")
-  .option("--force", "Importe même si le fichier n'est pas plus récent ou s'écarte de plus de 10% de la version courante", false)
+  .option("--force", "Importe même si le fichier n'est pas plus récent ou s'écarte trop de la version courante", false)
+  .option("--force-diff", `Importe même si le fichier s'écarte de plus de ${MAX_DIFF_RATIO * 100} % de la version courante, sans lever le contrôle de fraîcheur`, false)
   .option("-q, --queued", "Run job asynchronously", false)
   .action(createJobAction("import:dares_ccn"))
 

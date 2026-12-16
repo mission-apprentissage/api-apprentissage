@@ -38,6 +38,11 @@ export const simulateurRoutes = ({ server }: { server: Server }) => {
           .toArray(),
         getDbCollection("source.dares.ccn")
           .aggregate<{ idcc: number; titre: string }>([
+            // Le fichier de suivi historique porte aussi les textes abrogés, remplacés ou
+            // périmés : seuls les codes encore en vigueur ont leur place dans le simulateur.
+            {
+              $match: { "data.actif": true },
+            },
             {
               $sort: { "data.idcc": 1, date_import: -1, "data.titre": 1 },
             },

@@ -1,5 +1,16 @@
 import env from "env-var"
 
+/**
+ * Variable facultative : une clé absente et une clé présente mais vide doivent se valoir.
+ * Les gabarits Ansible écrivent `MA_CLE=` tant que la valeur n'est pas renseignée dans le
+ * vault, et `env-var` rend alors la chaîne vide plutôt que `undefined`.
+ */
+function optionalString(name: string): string | null {
+  const value = env.get(name).asString()
+
+  return value === undefined || value.trim() === "" ? null : value
+}
+
 const publicUrl = env.get("PUBLIC_URL").required().asString()
 const environement = env.get("ENV").required().asEnum(["local", "recette", "production", "preview", "test"])
 
@@ -51,6 +62,24 @@ const config = {
       user: env.get("SMTP_AUTH_USER").required().asString(),
       pass: env.get("SMTP_AUTH_PASS").required().asString(),
     },
+  },
+  // Bucket objet où sont déposés les fichiers sources qu'on ne peut plus récupérer
+  // automatiquement (cf. DARES, bloquée derrière une protection anti-bot). Volontairement
+  // optionnel : sans configuration, les imports concernés se contentent de ne rien faire
+  // plutôt que d'empêcher le démarrage de l'application.
+  s3: {
+    endpoint: optionalString("S3_ENDPOINT"),
+    region: env.get("S3_REGION").default("gra").asString(),
+    bucket: env.get("S3_BUCKET").default("test").asString(),
+    accessKeyId: optionalString("S3_ACCESS_KEY_ID"),
+    secretAccessKey: optionalString("S3_SECRET_ACCESS_KEY"),
+    // Les implémentations auto-hébergées (S3Mock en local) n'acceptent pas le virtual-hosted style
+    forcePathStyle: env.get("S3_FORCE_PATH_STYLE").default("false").asBool(),
+  },
+  slack: {
+    // Webhook entrant utilisé pour les alertes d'exploitation émises par les jobs.
+    // Optionnel : sans webhook, les alertes sont seulement journalisées.
+    webhookUrl: optionalString("LBA_JOB_SLACK_WEBHOOK"),
   },
   disable_processors: env.get("DISABLE_PROCESSORS").default("false").asBool(),
   // Recette pré-prod interne : refuse les nouveaux comptes (les comptes existants restent valides)

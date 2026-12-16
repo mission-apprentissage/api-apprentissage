@@ -70,12 +70,10 @@ const config = {
   s3: {
     endpoint: optionalString("S3_ENDPOINT"),
     region: env.get("S3_REGION").default("gra").asString(),
-    // Le nom du bucket n'est pas un secret et ne bouge pas : une valeur par défaut évite
-    // d'avoir à la renseigner dans chaque environnement.
-    bucket: env.get("DARES_S3_BUCKET").default("dares-files").asString(),
+    bucket: env.get("S3_BUCKET").default("test").asString(),
     accessKeyId: optionalString("S3_ACCESS_KEY_ID"),
     secretAccessKey: optionalString("S3_SECRET_ACCESS_KEY"),
-    // Les implémentations auto-hébergées (MinIO en local) n'acceptent pas le virtual-hosted style
+    // Les implémentations auto-hébergées (S3Mock en local) n'acceptent pas le virtual-hosted style
     forcePathStyle: env.get("S3_FORCE_PATH_STYLE").default("false").asBool(),
   },
   slack: {

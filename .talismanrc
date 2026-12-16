@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: .infra/env.global.yml
-  checksum: c9fb713d9bf865b72f97129c8a60b9929777916904e7b42e81496619cb655b00
+  checksum: 5c2a1e197aef6f8715be2ffe418403c28a5741baeb56464ba22d15ebd37364cd
 - filename: .infra/env.local.yml
   checksum: edd22b7c39ab394c2644efd0ee50afdff91fc437ea107f6ac404a601f0789d1a
 - filename: .infra/env.production.yml

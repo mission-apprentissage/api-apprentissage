@@ -495,18 +495,25 @@ Le job vérifie que le fichier est bien un `.xlsx` (signature ZIP) avant de l'en
 
 #### Pré-requis
 
-Les variables `S3_ENDPOINT`, `S3_ACCESS_KEY_ID` et `S3_SECRET_ACCESS_KEY` doivent être renseignées ; le bucket vaut `dares-files` par défaut et se surcharge avec `DARES_S3_BUCKET`.
+Les variables `S3_ENDPOINT`, `S3_ACCESS_KEY_ID` et `S3_SECRET_ACCESS_KEY` doivent être renseignées ; le bucket se nomme `S3_BUCKET` et vaut `test` par défaut, valeur qui ne convient qu'en local.
 
-En local, `docker compose up` démarre un serveur S3 ([S3Mock](https://github.com/adobe/S3Mock)) sur `http://localhost:9100` et y crée le bucket `dares-files`. Il n'y a pas d'authentification : n'importe quelles clés conviennent, et `S3_FORCE_PATH_STYLE` doit valoir `true`.
+En local, `docker compose up` démarre un serveur S3 ([S3Mock](https://github.com/adobe/S3Mock)) sur `http://localhost:9100` et y crée le bucket `test`. Il n'y a pas d'authentification : n'importe quelles clés conviennent, et `S3_FORCE_PATH_STYLE` doit valoir `true`.
 
 ```
 S3_ENDPOINT=http://localhost:9100
+S3_BUCKET=test
 S3_ACCESS_KEY_ID=test
 S3_SECRET_ACCESS_KEY=test
 S3_FORCE_PATH_STYLE=true
 ```
 
-Les objets ne survivent pas à un redémarrage du conteneur : il suffit de rejouer le dépôt.
+`S3_BUCKET` figure explicitement dans cette liste parce que `yarn setup` renseigne le bucket de production depuis le vault : sans surcharge, le dépôt local viserait un bucket absent du mock et échouerait sur `NoSuchBucket`.
+
+Le bucket est créé au démarrage de la stack, par le conteneur `s3-init`. S3Mock garde ses objets dans un répertoire temporaire : après un redémarrage du conteneur `s3`, le bucket a disparu et `s3-init` ne se rejoue pas tout seul. Le recréer puis redéposer le fichier :
+
+```
+docker compose run --rm s3-init
+```
 
 ---
 

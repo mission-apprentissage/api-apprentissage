@@ -45,7 +45,7 @@ services:
     entrypoint:
       - sh
       - -c
-      - until curl -sf -o /dev/null http://s3:9090/; do sleep 1; done; curl -sf -X PUT http://s3:9090/dares-files
+      - until curl -sf -o /dev/null http://s3:9090/; do sleep 1; done; curl -sf -X PUT http://s3:9090/test
 
 volumes:
   tpml_mongodb_data:

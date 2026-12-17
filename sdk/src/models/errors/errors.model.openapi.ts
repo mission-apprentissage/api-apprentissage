@@ -229,7 +229,7 @@ export function registerOpenApiErrorsSchema(builder: OpenApiBuilder, lang: "en" 
             },
             statusCode: {
               type: "number",
-              enum: [419],
+              enum: [429],
               description: descriptions[lang ?? "null"].statusCode,
             },
           },
@@ -358,8 +358,7 @@ export function addErrorResponseOpenApi(schema: OperationObject): OperationObjec
       "401": { $ref: "#/components/responses/Unauthorized" },
       "403": { $ref: "#/components/responses/Forbidden" },
       "404": { $ref: "#/components/responses/NotFound" },
-      "409": { $ref: "#/components/responses/Conflict" },
-      "419": { $ref: "#/components/responses/TooManyRequests" },
+      "429": { $ref: "#/components/responses/TooManyRequests" },
       "500": { $ref: "#/components/responses/InternalServerError" },
       "502": { $ref: "#/components/responses/BadGateway" },
       "503": { $ref: "#/components/responses/ServiceUnavailable" },

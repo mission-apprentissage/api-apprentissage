@@ -1,4 +1,7 @@
+import { candidatureOffrePageDoc } from "../../metier/candidature-offre/candidature-offre.doc.js"
 import type { DocTechnicalField } from "../../types.js"
+
+const attachmentContentDoc = candidatureOffrePageDoc.data[0].sections.content.rows.applicant_attachment_content
 
 export const applicationModelDoc = {
   descriptions: [{ en: "Application", fr: "Candidature" }],
@@ -16,7 +19,8 @@ export const applicationModelDoc = {
       descriptions: [{ en: "Applicant's phone", fr: "Numéro de téléphone du candidat" }],
     },
     applicant_attachment_content: {
-      descriptions: [{ en: "Resume file", fr: "CV du candidat" }],
+      descriptions: [attachmentContentDoc.description, attachmentContentDoc.information],
+      examples: ["data:application/pdf;base64,JVBERi0xLjQK"],
     },
     applicant_attachment_name: {
       descriptions: [{ en: "Resume file name", fr: "Nom du CV" }],

@@ -59,6 +59,8 @@ fileignoreconfig:
   checksum: acf09e358f0a245de48dd5b02cdceecb49cef2584954c3b9eafe3419922c7d74
 - filename: server/src/jobs/importer/formation/formation.importer.test.ts
   checksum: 9a37a19fdae0c86a797e57a7b43f21faf3d18bd76185adc88a6f6639d4984a27
+- filename: server/src/migrations/20261217120000-rename-organisation-obendy.ts
+  checksum: 95bb568649651444545ebdf4fd6ff656300f1366c3dc46439dd7cabce37fa856
 - filename: server/src/server/routes/_private/admin/user.route.test.ts
   checksum: 0caa0a29b11f7ededdc9db66c429bb96e07675ba500e3b624e1f69e9f7b08028
 - filename: server/src/server/routes/formations/formations.route.test.ts

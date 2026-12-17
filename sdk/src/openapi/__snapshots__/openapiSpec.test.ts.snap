@@ -1872,8 +1872,11 @@ exports[`openapiSpec#models > should generate proper schema JobApplicationWrite 
       ],
     },
     "applicant_attachment_content": {
-      "format": "byte",
+      "examples": [
+        "data:application/pdf;base64,JVBERi0xLjQK",
+      ],
       "maxLength": 4215276,
+      "pattern": "^data:(application/pdf|application/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document);base64,",
       "type": "string",
     },
     "applicant_attachment_name": {
@@ -3533,10 +3536,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -3626,10 +3626,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -3835,10 +3832,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -3904,10 +3898,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -3977,10 +3968,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4035,10 +4023,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4138,10 +4123,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4217,10 +4199,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4268,10 +4247,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4336,10 +4312,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4404,10 +4377,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4645,10 +4615,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -4746,10 +4713,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -5160,10 +5124,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -5334,10 +5295,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -5409,10 +5367,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -5484,10 +5439,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {
@@ -5557,10 +5509,7 @@ exports[`openapiSpec#routes > should generate schema in sync with zod definition
         "404": {
           "$ref": "#/components/responses/NotFound",
         },
-        "409": {
-          "$ref": "#/components/responses/Conflict",
-        },
-        "419": {
+        "429": {
           "$ref": "#/components/responses/TooManyRequests",
         },
         "500": {

@@ -412,7 +412,7 @@ const applicationWriteSchema = {
     applicant_attachment_content: {
       type: "string",
       maxLength: 4215276,
-      format: "byte",
+      pattern: "^data:(application/pdf|application/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document);base64,",
     },
     recipient_id: {
       type: "string",

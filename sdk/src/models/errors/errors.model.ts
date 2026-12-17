@@ -40,7 +40,7 @@ export const zResTooManyRequest = z.strictObject({
   data: z.optional(z.any()),
   message: z.string(),
   name: z.string(),
-  statusCode: z.literal(419),
+  statusCode: z.literal(429),
 })
 
 export const zResInternalServerError = z.strictObject({
